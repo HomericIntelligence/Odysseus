@@ -11,6 +11,8 @@ import { useSessionControls } from "./SessionControls";
 import { SessionOutput } from "./SessionOutput";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchIntake } from "./ResearchIntake";
+import { AttentionPanel } from "./AttentionPanel";
+import { attentionTransitions, type AttentionSnapshot } from "./attention";
 import type { ProjectsProjection } from "./pipeline";
 import "./style.css";
 
@@ -82,6 +84,7 @@ type ObservationHistory = {
 type Snapshot = {
   history?: ObservationHistory;
   projects?: ProjectsProjection;
+  attention?: AttentionSnapshot;
   cursor: string;
   generatedAt: string;
   items: Item[];
@@ -305,6 +308,15 @@ function App() {
   const [selection, setSelected] = useState<Item | null>(null);
   const [packet, setPacket] = useState<Packet | null>(null);
   const [historySelection, setHistorySelection] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >(() =>
+    typeof Notification === "undefined"
+      ? "unsupported"
+      : Notification.permission,
+  );
+  const previousAttention = useRef<AttentionSnapshot | undefined>(undefined);
+  const attentionWasLive = useRef(false);
   const detailPanel = useRef<HTMLElement>(null);
   const selectionTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -349,6 +361,34 @@ function App() {
   const live =
     connection === "connected" &&
     Boolean(snapshot && now - Date.parse(snapshot.generatedAt) < 5000);
+  useEffect(() => {
+    const current = snapshot?.attention;
+    const reconnected = live && !attentionWasLive.current;
+    attentionWasLive.current = live;
+    if (!current) return;
+    const transitions = attentionTransitions(
+      previousAttention.current,
+      current,
+      live,
+    );
+    previousAttention.current = current;
+    if (!live || reconnected || notificationPermission !== "granted") return;
+    for (const session of transitions) {
+      const notification = new Notification("Agent needs attention", {
+        body: `${session.harness} ${session.sessionId}: ${session.summary ?? display(session.attentionState)}`,
+        tag: `fleet-attention:${session.id}:${session.sessionEpoch}:${session.sequence}`,
+      });
+      notification.onclick = () => window.focus();
+    }
+  }, [snapshot?.attention, notificationPermission, live]);
+  const enableAttentionNotifications = async () => {
+    if (typeof Notification === "undefined") return;
+    try {
+      setNotificationPermission(await Notification.requestPermission());
+    } catch {
+      setNotificationPermission(Notification.permission);
+    }
+  };
   const ownershipLive = live && sourceIsFresh(snapshot?.sources.agamemnon, now);
   const items = (snapshot?.items ?? []).map((item) =>
     ownershipLive
@@ -375,7 +415,7 @@ function App() {
     : null;
   // Keep private intent in App memory through observation disconnects.
   const sessionControls = useSessionControls({
-    item: selected,
+    item: tab === "Attention" ? null : selected,
     live: ownershipLive,
   });
   const matchQuery = (item: unknown) =>
@@ -446,6 +486,7 @@ function App() {
         <nav aria-label="Main navigation">
           {[
             "System flow",
+            "Attention",
             "Work items",
             "Workers",
             "Pipeline",
@@ -458,7 +499,7 @@ function App() {
               onClick={() => setTab(name)}
             >
               <span className="nav-icon" aria-hidden="true">
-                {["⌘", "▤", "▦", "⇢", "◇", "◷"][i]}
+                {["⌘", "◎", "▤", "▦", "⇢", "◇", "◷"][i]}
               </span>
               {name}
             </button>
@@ -580,7 +621,7 @@ function App() {
             {snapshot.truncatedResources ? "Resource view is truncated." : ""}
           </div>
         ) : null}
-        {tab !== "Pipeline" && tab !== "Research intake" && (
+        {!["Pipeline", "Research intake", "Attention"].includes(tab) && (
           <div className="toolbar">
             <div className="search">
               <span>⌕</span>
@@ -785,6 +826,14 @@ function App() {
               </div>
             )}
           </section>
+        ) : tab === "Attention" ? (
+          <AttentionPanel
+            attention={snapshot?.attention}
+            now={now}
+            live={live}
+            notificationPermission={notificationPermission}
+            onEnableNotifications={enableAttentionNotifications}
+          />
         ) : tab === "Research intake" ? (
           <ResearchIntake
             items={items}
@@ -998,7 +1047,7 @@ function App() {
       <aside
         className="detail-panel"
         aria-label="Item and trace details"
-        hidden={!selected && !packet}
+        hidden={tab === "Attention" || (!selected && !packet)}
         ref={detailPanel}
         tabIndex={-1}
         onKeyDown={(event) => {

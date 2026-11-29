@@ -998,3 +998,114 @@ tbody tr:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.attention-heading,
+.attention-actions,
+.attention-summary,
+.attention-cluster > header,
+.attention-card-heading,
+.attention-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.attention-heading {
+  justify-content: space-between;
+}
+.attention-summary {
+  padding: 0 26px 20px;
+  color: #a7bdb5;
+}
+.attention-summary strong {
+  color: #edf4ed;
+}
+.attention-cluster {
+  border-top: 1px solid #263b36;
+  padding: 22px 26px;
+}
+.attention-cluster > header {
+  justify-content: space-between;
+}
+.attention-count,
+.attention-blocked_question .status-badge,
+.attention-waiting_input .status-badge {
+  color: #ffd394;
+}
+.attention-stuck .status-badge,
+.attention-error .status-badge {
+  color: #ff9c91;
+}
+.attention-tier > h4 {
+  color: #a7bdb5;
+  font-weight: 500;
+}
+.attention-tier > h4 span {
+  margin-left: 8px;
+  color: #6f9185;
+}
+.attention-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+}
+.attention-card {
+  border: 1px solid #334b46;
+  border-left: 4px solid #537468;
+  border-radius: 8px;
+  background: #10211e;
+  padding: 16px;
+}
+.attention-blocked_question,
+.attention-waiting_input {
+  border-left-color: #d99b45;
+}
+.attention-stuck,
+.attention-error {
+  border-left-color: #d8665b;
+}
+.attention-card-heading {
+  justify-content: space-between;
+  color: #a7bdb5;
+  font-size: 12px;
+}
+.attention-card h4 {
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+}
+.attention-card p {
+  overflow-wrap: anywhere;
+}
+.attention-reason {
+  color: #ffb3a9;
+}
+.attention-card dl {
+  display: grid;
+  grid-template-columns: minmax(100px, auto) 1fr;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.attention-card dt {
+  color: #87a398;
+}
+.attention-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.attention-health {
+  margin-top: 14px;
+  color: #87a398;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+@media (max-width: 700px) {
+  .attention-cluster {
+    padding: 18px 16px;
+  }
+  .attention-summary {
+    padding-inline: 16px;
+  }
+  .attention-grid {
+    grid-template-columns: 1fr;
+  }
+}

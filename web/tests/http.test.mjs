@@ -18,6 +18,11 @@ import { createServer, get, request as httpRequest } from "node:http";
 import { createDashboardServer } from "../server/http.mjs";
 import { FleetView } from "../server/view.mjs";
 import { openObservationHistory } from "../server/observation-history.mjs";
+import {
+  interactiveObservation,
+  interactiveSubject,
+  observedAt,
+} from "./attention-fixture.mjs";
 
 const fixtureCredential = randomBytes(24).toString("base64url");
 
@@ -907,6 +912,66 @@ test("local SSE sends a snapshot with a replay cursor and visible restart gap", 
   assert.match(first, /event: snapshot/);
   assert.match(first, /"gap":true/);
   assert.match(first, /id: /);
+  await reader.cancel();
+});
+
+test("REST and SSE expose the same independent attention state and freshness", async (t) => {
+  let now = Date.parse(observedAt);
+  const view = new FleetView({ now: () => now });
+  view.setSource("agamemnon", "unavailable", "fixture unavailable");
+  assert.equal(
+    view.observe(interactiveObservation(), interactiveSubject),
+    true,
+  );
+  const { url } = await fixture(t, { view });
+
+  const rest = await (await fetch(`${url}/api/snapshot`)).json();
+  assert.equal(rest.attention.sessions.length, 1);
+  assert.equal(rest.attention.sessions[0].attentionState, "blocked_question");
+  assert.equal(rest.attention.sessions[0].managed, false);
+  assert.deepEqual(rest.resources.sessions, []);
+  assert.deepEqual(rest.items, []);
+  assert.deepEqual(rest.observations, []);
+
+  const abort = new AbortController();
+  t.after(() => abort.abort());
+  const response = await fetch(`${url}/api/events`, { signal: abort.signal });
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const nextSnapshot = async () => {
+    let frame = "";
+    while (!frame.includes("\n\n")) {
+      const chunk = await reader.read();
+      assert.equal(chunk.done, false);
+      frame += decoder.decode(chunk.value, { stream: true });
+    }
+    return JSON.parse(
+      frame
+        .split("\n")
+        .find((line) => line.startsWith("data: "))
+        .slice(6),
+    );
+  };
+  const initial = await nextSnapshot();
+  assert.deepEqual(initial.attention, rest.attention);
+
+  now += 90001;
+  assert.equal(
+    view.observe(
+      interactiveObservation({
+        eventId: "stale-http-heartbeat",
+        observedAt: new Date(now - 90001).toISOString(),
+        interactive: { sequence: 2 },
+      }),
+      interactiveSubject,
+    ),
+    true,
+  );
+  const stale = await nextSnapshot();
+  assert.equal(stale.attention.sessions[0].freshness, "stale");
+  assert.equal(stale.attention.sessions[0].attentionState, "blocked_question");
+  assert.deepEqual(stale.resources.sessions, []);
+  assert.deepEqual(stale.items, []);
   await reader.cancel();
 });
 
