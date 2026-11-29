@@ -12,6 +12,7 @@ Central reference for the HomericIntelligence NATS event bus. See [ADR 005](adr/
 | `hi.tasks.{team_id}.{task_id}.updated` | Hermes | Keystone, Argus | Task status changed |
 | `hi.tasks.{team_id}.{task_id}.completed` | Hermes | Keystone, Argus | Task completed |
 | `hi.tasks.{team_id}.{task_id}.failed` | Hermes | Keystone, Argus | Task failed |
+| `hi.fleet.observations.interactive.v1.{cluster}.{account_tier}.{harness}.{session_token}` | Hephaestus observation adapters (Proposed ADR-026) | Odysseus Attention projection | Sanitized unmanaged interactive-session state; never work delivery |
 
 ## Message Payload Schema
 
@@ -28,6 +29,88 @@ All NATS messages follow a standard envelope structure:
 The `timestamp` field is ISO-8601 formatted UTC. The `data` object contains event-specific fields; **note that `status` is nested inside `data`, not at the top level**.
 
 Pipeline dispatch packets (`hi.myrmidon.pipeline.*`) are governed by the versioned JSON Schema [`configs/schemas/dispatch-envelope.hi-v1.schema.json`](../configs/schemas/dispatch-envelope.hi-v1.schema.json) (`hi/v1`, per ADR-013 §3 and ADR-020 §6).
+
+### Observed interactive attention (Proposed ADR-026)
+
+The interactive observation contract is presentation-only. It does not create a
+Fleet session, task claim, workspace lease, execution generation, or command
+authority. It uses Core NATS, not a JetStream work consumer or durable store.
+
+The transport subject is authoritative for `cluster`, `account_tier`, `harness`,
+and `session_token`; the corresponding payload fields must match exactly.
+Subject tokens use bounded lowercase DNS-style identities, except the session
+token, which can also contain underscore. The native session ID stays in the
+payload. `account_tier` is `root`, `admin`, or `user`.
+
+A direct NATS payload has this shape:
+
+```json
+{
+  "source": "hephaestus",
+  "target": "odysseus",
+  "eventId": "01JCEXAMPLE000000000000000",
+  "operation": "snapshot",
+  "observedAt": "2026-11-26T14:03:11.000Z",
+  "sessionId": "native-session-123",
+  "agentId": "main",
+  "host": "cn042",
+  "interactive": {
+    "schema": "hi/fleet-interactive/v1",
+    "cluster": "cluster-a",
+    "accountTier": "admin",
+    "unixUser": "service-admin",
+    "harness": "claude-code",
+    "harnessVersion": "2.1.4",
+    "sessionToken": "session-token-1",
+    "node": "cn042",
+    "slurmJobId": "88421",
+    "adapterInstanceId": "adapter-instance-1",
+    "sessionEpoch": "adapter-epoch-1",
+    "sequence": 42,
+    "activity": "waiting_approval",
+    "since": "2026-11-26T14:02:40.000Z",
+    "progressAt": "2026-11-26T14:02:40.000Z",
+    "summary": "Permission requested",
+    "summaryKind": "redacted-event",
+    "sourceState": "permission_prompt",
+    "sourceHealth": "connected"
+  }
+}
+```
+
+`sequence` is positive and scoped to session, agent, and session epoch. Each
+message contains the complete current sanitized state for that agent, including
+heartbeats. Send a heartbeat at least every 30 seconds. Change `sessionEpoch`
+when an adapter cannot preserve the old sequence domain. Readers reject old
+epochs, duplicates, and non-increasing sequences and expose sequence gaps.
+Three missed heartbeat intervals make state stale, not offline. Offline requires
+`sourceState = session_end` or `sourceState = slurm_job_end` corroborated by the
+terminated Slurm allocation identified in `slurmJobId`. A Slurm termination
+observation without that allocation identity is invalid.
+
+`activity` uses the Fleet observation activity vocabulary. An optional `outcome`
+is `completed`, `failed`, `cancelled`, or `interrupted` and is valid only with
+`activity: idle`. Failed outcomes require error attention; interrupted outcomes
+require user attention. `sourceState` retains a bounded provider event name.
+`progressAt`, `repeatedToolCount`, and
+`errorRepeatCount` are optional non-progress evidence. `sourceHealth` is
+`connected`, `degraded`, or `disconnected`. `summaryKind` is `none`,
+`redacted-event`, or `redacted-heuristic`; `summary` is bounded text. A redacted
+kind requires a summary; `none` prohibits one. Raw prompts, model output, tool
+data, transcripts, terminal bytes, diffs,
+credentials, and approval answers are prohibited.
+
+Writers validate every known field. Readers ignore additive unknown optional
+fields but reject invalid known fields, subject mismatches, and unsupported
+`interactive.schema` versions. Changed field meaning, type, unit, identity, or
+requiredness needs a new payload and subject version. The existing history cache
+schema `hi/odysseus/observation-history/v1` is separate and does not persist this
+projection.
+
+For a trusted stdio frame, wrap the same object as
+`{"type":"observation","subject":"<full-subject>","observation":{...}}`.
+The stdio subject is required for interactive observations because no NATS
+transport subject exists. Each writer still needs a private frame-aware pipe.
 
 ### Event-Specific Data Fields
 
@@ -144,7 +227,16 @@ await js.subscribe("hi.tasks.team-42.>", cb=handler)
 
 # Subscribe to only completions across all teams
 await js.subscribe("hi.tasks.*.*.completed", cb=handler)
+
+# Core telemetry only: no durable consumer and no work ACK.
+await nats.subscribe("hi.fleet.observations.interactive.v1.>", cb=handler)
 ```
+
+The combined Odysseus observer currently subscribes to
+`hi.fleet.observations.>`, which includes the interactive prefix when authorized.
+An attention-only observer can use the narrower subscription above. Deployment
+must grant explicit publisher and subscriber role permissions; wildcard
+subscription syntax alone grants no authorization.
 
 ## Task Status Lifecycle
 
