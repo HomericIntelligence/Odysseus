@@ -54,7 +54,7 @@ curl -sf "http://${HERMES_IP}:8222/healthz" >/dev/null \
 # ─── Phase 2: epimetheus myrmidon process alive ──────────────────────────────
 info "Phase 2: epimetheus hello-myrmidon process alive"
 
-MYRM_PID=$(ssh "$EPI_SSH" "pgrep -f 'provisioning/Myrmidons/hello-world/main.py'" 2>/dev/null || echo "")
+MYRM_PID=$(ssh "$EPI_SSH" "pgrep -f 'hello_myrmidon'" 2>/dev/null || echo "")
 [ -n "$MYRM_PID" ] \
   && pass "hello-myrmidon running on epimetheus (PID ${MYRM_PID})" \
   || fail "hello-myrmidon not running on epimetheus. Start with: just hermes-hub-up"
