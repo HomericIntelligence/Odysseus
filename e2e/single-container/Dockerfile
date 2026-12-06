@@ -31,7 +31,18 @@ RUN cmake -B build -G Ninja \
     -DAgamemnon_WARNINGS_AS_ERRORS=OFF \
     && cmake --build build --target Agamemnon_server
 
-# ── Stage 2: Runtime with all 3 processes ────────────────────────────────────
+# ── Stage 2: Build hello-myrmidon (C++) ──────────────────────────────────────
+FROM ubuntu:24.04 AS myrmidon-builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    cmake ninja-build g++ git ca-certificates libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY provisioning/Myrmidons/hello-world/ /src/hello-world/
+RUN cmake -S /src/hello-world -B /src/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /src/build
+
+# ── Stage 3: Runtime with all 3 processes ────────────────────────────────────
 FROM ubuntu:24.04
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -51,8 +62,8 @@ RUN pip3 install --break-system-packages --no-cache-dir nats-py
 # Copy Agamemnon binary
 COPY --from=agamemnon-builder /src/build/Agamemnon_server /usr/local/bin/
 
-# Copy hello-myrmidon
-COPY provisioning/Myrmidons/hello-world/main.py /app/myrmidon/main.py
+# Copy hello-myrmidon binary (built from Myrmidons/hello-world/main.cpp)
+COPY --from=myrmidon-builder /src/build/hello_myrmidon /usr/local/bin/
 
 # Copy test infrastructure
 COPY e2e/lib/ /app/e2e/lib/
