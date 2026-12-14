@@ -127,10 +127,21 @@ PYEOF
 ); then
         check_pass "settings.json — Athena marketplace and plugin configured"
     else
-        check_fail "settings.json — Athena marketplace+plugin gap detected:
+        # Judge on the post-install outcome, not on the pre-install gap. During
+        # --install the merge below repairs this state; recording a FAIL here
+        # would pin the exit gate at non-zero even after a clean repair, which
+        # is exactly the "clean image can never legitimately exit 0" bug fixed
+        # for phase 10 (see 10-system-deps.sh). A warn still marks the phase as
+        # needing install, so _detect_phase schedules it. Check-only runs keep
+        # the hard failure — nothing repairs them.
+        if [[ "${INSTALL:-false}" == "true" ]]; then
+            check_warn "settings.json — Athena marketplace+plugin gap detected (repairing)"
+            _do_settings_merge=true
+        else
+            check_fail "settings.json — Athena marketplace+plugin gap detected:
 $DIAGNOSTICS
 tip: re-run with --install to apply the canonical fix; or manually edit ~/.claude/settings.json"
-        [[ "${INSTALL:-false}" == "true" ]] && _do_settings_merge=true
+        fi
     fi
 else
     check_warn "settings.json — not found (will create)"
@@ -138,7 +149,7 @@ else
 fi
 
 if [[ "${_do_settings_merge:-false}" == "true" ]]; then
-    python3 - <<PYEOF
+    if python3 - <<PYEOF
 import json, os, shutil, time
 
 def norm(u):
@@ -199,12 +210,15 @@ if purged_legacy:
 else:
     print("    settings.json updated — Athena marketplace and plugin reconciled")
 PYEOF
-    # Confirm success. Do NOT try to branch on Python locals here — they do
-    # not propagate across the heredoc boundary (a real bug that would trip
-    # `set -u` nounset + `[ "" -gt 0 ]` integer-expression errors). Python's
-    # print above already carries the per-action detail, including the
-    # legacy-purge count when applicable.
-    check_pass "settings.json — Athena marketplace and plugin reconciled"
+    then
+        check_pass "settings.json — Athena marketplace and plugin reconciled"
+    else
+        # Gate on the merge's exit status. The previous unconditional
+        # check_pass reported success even when the write raised (e.g. an
+        # EACCES on a root-owned settings.json), which is fabricated evidence:
+        # a failed merge must never print a pass.
+        check_fail "settings.json — merge failed — ~/.claude/settings.json was NOT updated (see traceback above)"
+    fi
 fi
 
 # ─── Step 3: Mnemosyne agent brain seed ────────────────────────────────
