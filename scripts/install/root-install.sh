@@ -104,6 +104,19 @@ if [[ -n "$_real_user" ]]; then
             fi
         fi
     done
+    # Claude Code state. Phase 20 runs as root, and the Claude Code CLI it
+    # installs writes ~/.claude/settings.json (plus ~/.claude.json) as root.
+    # Phase 60 then runs as the invoking user and must rewrite settings.json to
+    # register the Athena marketplace + plugin; without this handover that write
+    # fails with EACCES and the tooling can never reach its canonical state.
+    # Only existing paths are touched — never create ~/.claude here.
+    for _claude_path in "$HOME/.claude" "$HOME/.claude.json"; do
+        [[ -e "$_claude_path" ]] || continue
+        if ! chown -R "$_real_user" "$_claude_path" 2>/dev/null; then
+            check_warn "chown -R $_real_user $_claude_path failed"
+            _chown_failed=1
+        fi
+    done
     if [[ "$_chown_failed" -eq 0 ]]; then
         check_pass "Cache dirs pre-created and ownership set to $_real_user"
     else
@@ -111,7 +124,7 @@ if [[ -n "$_real_user" ]]; then
     fi
     unset _chown_failed _parent
 fi
-unset _real_user _cache_dir
+unset _real_user _cache_dir _claude_path
 
 # ─── Propagate failure to the parent installer ───────────────────────────────
 # The phase scripts are *sourced*, so a check_fail only increments _FAIL — it
