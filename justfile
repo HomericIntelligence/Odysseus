@@ -299,9 +299,11 @@ lint:
             failed+=("$submodule_path")
         fi
     done < <(git submodule --quiet foreach --recursive 'echo "$displaypath"')
-    # Grafana credential hygiene + self-test (#179)
-    python3 scripts/check_grafana_credentials.py --self-test || failed+=("grafana-gate-selftest")
-    python3 scripts/check_grafana_credentials.py || failed+=("grafana-credential-hygiene")
+    # Grafana credential hygiene + self-test (#179). Run under pixi: the script
+    # uses PEP 604 annotations, and the workspace interpreter is pinned to 3.13
+    # in pixi.toml while the host python3 may be older.
+    pixi run python3 scripts/check_grafana_credentials.py --self-test || failed+=("grafana-gate-selftest")
+    pixi run python3 scripts/check_grafana_credentials.py || failed+=("grafana-credential-hygiene")
     if (( ${#failed[@]} > 0 )); then
         echo ""
         echo "ERROR: lint failed in: ${failed[*]}" >&2
@@ -428,9 +430,20 @@ release VERSION:
 # Provisioning
 # ===========================================================================
 
-# Apply Myrmidons declarative YAML state via the Agamemnon API
-apply-all:
-    cd provisioning/Myrmidons && just apply
+# Apply Myrmidons declarative YAML state via the Agamemnon reconciler.
+# Myrmidons is a dataset-only repo; the apply/plan/status/export reconciler
+# lives in control/Agamemnon/tools/reconciler (Agamemnon#403) and reads
+# agents/ + fleets/ from its own repo root. Stage a scratch root that links the
+# reconciler scripts to the dataset so no YAML is copied into a submodule.
+apply-all *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    ln -s "$PWD/control/Agamemnon/tools/reconciler/scripts" "$stage/scripts"
+    ln -s "$PWD/provisioning/Myrmidons/agents" "$stage/agents"
+    ln -s "$PWD/provisioning/Myrmidons/fleets" "$stage/fleets"
+    "$stage/scripts/apply.sh" "$@"
 
 # ===========================================================================
 # Infrastructure Services
@@ -522,10 +535,12 @@ start-nestor-native NATS_URL="nats://localhost:4222":
 start-hermes NATS_URL="nats://localhost:4222":
     cd infrastructure/Hermes && NATS_URL={{ NATS_URL }} just start
 
-# Start hello-myrmidon worker (Python, pulls from hi.myrmidon.hello.>)
+# Start hello-myrmidon worker (C++ binary, pulls from hi.myrmidon.hello.>)
 start-myrmidon NATS_URL="nats://localhost:4222" AGAMEMNON_URL="http://localhost:8080":
+    @test -x "{{BUILD_ROOT}}/Myrmidons/hello-world/hello_myrmidon" || \
+      { echo "hello_myrmidon not built — run: just _build-myrmidon" >&2; exit 1; }
     NATS_URL={{ NATS_URL }} AGAMEMNON_URL={{ AGAMEMNON_URL }} \
-      python3 provisioning/Myrmidons/hello-world/main.py
+      "{{BUILD_ROOT}}/Myrmidons/hello-world/hello_myrmidon"
 
 # Start Argus observability stack (Prometheus + Loki + Grafana)
 start-argus:
@@ -602,10 +617,6 @@ proteus-check:
 # Validate all skill files in Mnemosyne
 mnemosyne-validate:
     cd shared/Mnemosyne && just validate
-
-# Regenerate marketplace.json index from skill files
-mnemosyne-generate-marketplace:
-    cd shared/Mnemosyne && just generate-marketplace
 
 # Run Mnemosyne tests
 mnemosyne-test:
@@ -1013,8 +1024,9 @@ test-install os="all" role="worker":
 # Carved out of Hephaestus per ADR-016. Library half stays in
 # shared/Hephaestus; plugin/skill half lives here.
 
+# Prepare Athena's locked uv environment and install its git hooks
 athena-start:
-    cd agentic/Athena && just start
+    cd agentic/Athena && just bootstrap
 
 athena-lint:
     cd agentic/Athena && just lint

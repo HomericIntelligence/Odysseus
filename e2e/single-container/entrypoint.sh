@@ -44,7 +44,7 @@ done
 echo "  Agamemnon healthy"
 
 # Start hello-myrmidon
-NATS_URL=nats://localhost:4222 python3 /app/myrmidon/main.py >/dev/null 2>&1 &
+NATS_URL=nats://localhost:4222 hello_myrmidon >/dev/null 2>&1 &
 MYRMIDON_PID=$!
 echo "  Myrmidon started (PID $MYRMIDON_PID)"
 sleep 2

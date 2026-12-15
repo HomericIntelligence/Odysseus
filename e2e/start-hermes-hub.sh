@@ -193,17 +193,27 @@ echo "  Myrmidons submodule ready"
 # Stop any stale worker. pkill exits 1 when no processes match, which is the
 # expected case on a clean host — guard with pgrep so a real pkill failure
 # (permission denied, etc.) propagates.
-if pgrep -f "provisioning/Myrmidons/hello-world/main.py" >/dev/null 2>&1; then
-  if ! pkill -f "provisioning/Myrmidons/hello-world/main.py"; then
+if pgrep -f "hello_myrmidon" >/dev/null 2>&1; then
+  if ! pkill -f "hello_myrmidon"; then
     echo "  warn: pkill of stale hello-world myrmidon failed" >&2
   fi
 fi
 sleep 1
 
+# hello-myrmidon is a C++ worker (Myrmidons/hello-world/main.cpp), not a
+# Python script; compile it here when this host has no binary yet.
+MYRM_BIN="build/Myrmidons/hello-world/hello_myrmidon"
+if [ ! -x "$MYRM_BIN" ]; then
+  echo "  Building hello-myrmidon..."
+  cmake -S provisioning/Myrmidons/hello-world -B build/Myrmidons/hello-world \
+    -DCMAKE_BUILD_TYPE=Release -G Ninja >/dev/null
+  cmake --build build/Myrmidons/hello-world >/dev/null
+fi
+
 # Launch
 echo "  Starting hello-myrmidon → NATS on ${HERMES_IP}:4222"
 NATS_URL="nats://${HERMES_IP}:4222" \
-  nohup python3 provisioning/Myrmidons/hello-world/main.py \
+  nohup "$MYRM_BIN" \
   > /tmp/hello-myrmidon.log 2>&1 &
 MYRM_PID=$!
 sleep 3

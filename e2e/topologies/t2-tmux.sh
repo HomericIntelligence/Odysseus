@@ -55,9 +55,17 @@ case "$ACTION" in
         }
         echo "  Agamemnon running (port $AGAMEMNON_PORT)"
 
-        # Pane 2: Hello myrmidon
+        # Pane 2: Hello myrmidon (C++ worker — Myrmidons/hello-world/main.cpp)
+        myrmidon_bin=""
+        for candidate in \
+            "${ODYSSEUS_ROOT}/build/Myrmidons/hello-world/hello_myrmidon" \
+            "${ODYSSEUS_ROOT}/provisioning/Myrmidons/hello-world/build/hello_myrmidon"; do
+            [ -x "$candidate" ] && myrmidon_bin="$candidate" && break
+        done
+        [ -z "$myrmidon_bin" ] && { echo "ERROR: hello_myrmidon not found. Run 'just build' first." >&2; exit 1; }
+
         tmux split-window -t "$SESSION_NAME" -v \
-            "NATS_URL=nats://localhost:$NATS_PORT python3 $ODYSSEUS_ROOT/provisioning/Myrmidons/hello-world/main.py 2>&1; read"
+            "NATS_URL=nats://localhost:$NATS_PORT $myrmidon_bin 2>&1; read"
 
         sleep 2
         echo "  Hello-myrmidon running"

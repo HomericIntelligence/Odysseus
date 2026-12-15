@@ -7,7 +7,7 @@
 #   podman compose -f docker-compose.e2e.yml -f e2e/docker-compose.hermes-hub.yml up -d
 #
 # The hello-myrmidon is disabled here; launch it on epimetheus with:
-#   NATS_URL=nats://100.73.61.56:4222 python3 provisioning/Myrmidons/hello-world/main.py
+#   just build && NATS_URL=nats://100.73.61.56:4222 build/Myrmidons/hello-world/hello_myrmidon
 
 services:
   # ─── Disable hello-myrmidon — runs natively on epimetheus over Tailscale ──
