@@ -1,0 +1,38 @@
+# Gitleaks configuration for Odysseus.
+#
+# The default rule set is kept intact; this file only removes known false
+# positives. Every entry below must explain why the value is not a credential —
+# do not add an allowlist entry to make a real finding go away. Rotate real
+# secrets instead (see AGENTS.md, Evidence & Integrity Policy).
+
+title = "Odysseus"
+
+[extend]
+useDefault = true
+
+# ---- Known false positives ------------------------------------------------
+#
+# Commit 76884a7 ("chore(fleet): preserve historical review and preparation
+# records") added fleet run records under the repo root, including
+# image-preparation.json. That file carries:
+#
+#   "token": "e1a45d3cb0f7498dde6255fd218f17d9"
+#   "imageTag": "localhost/homeric-fleet-agamemnon-ci:e1a45d3cb0f7498dde6255fd218f17d9"
+#
+# The value is a content-addressed build token: the deterministic dedup key
+# for one candidate image, printed verbatim as the image tag suffix in the
+# same record. It is derived from the build inputs, grants no access, and
+# authenticates nothing — the generic-api-key rule matches it only because
+# "token" is a JSON key name. There is nothing to rotate.
+#
+# The file no longer exists on main, but `gitleaks detect` scans history, so
+# the finding is permanent unless the allowlist scopes it. The allowlist is
+# deliberately narrow — one commit AND one path AND one exact value — so any
+# other secret introduced in that commit, or any new value in that path,
+# still fails the scan.
+[[allowlists]]
+description = "image-preparation.json: content-addressed build token (image tag suffix), not a credential"
+commits = ["76884a70bcdbc4fa66e5d72c497404d1cd171f81"]
+paths = ['''image-preparation\.json$''']
+regexTarget = "match"
+regexes = ['''e1a45d3cb0f7498dde6255fd218f17d9''']

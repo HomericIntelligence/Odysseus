@@ -135,7 +135,7 @@ jobs:
         run: python3 scripts/extract_release_notes.py
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v0.1.15 (commit SHA verified via annotated tag dereference)
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v0.1.15 (commit SHA verified via annotated tag dereference)
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           body_path: ${{ steps.notes.outputs.notes_file }}
