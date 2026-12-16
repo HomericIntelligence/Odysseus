@@ -11,6 +11,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import * as fs from "node:fs/promises";
 import { FleetView } from "../server/view.mjs";
 import { openObservationHistory } from "../server/observation-history.mjs";
+import {
+  interactiveObservation,
+  interactiveSubject,
+} from "./attention-fixture.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -135,6 +139,23 @@ test("large live views export a bounded consistent restart history", () => {
   assert.equal(history.sequence, 1500);
   assert.equal(history.dropped, 1250);
   assert.ok(history.seen.length <= 1000);
+});
+
+test("restart history never resurrects live attention state", () => {
+  const view = new FleetView();
+  assert.equal(
+    view.observe(interactiveObservation(), interactiveSubject),
+    true,
+  );
+  assert.equal(view.snapshot().attention.sessions.length, 1);
+  const history = view.exportHistory();
+  assert.deepEqual(history.observations, []);
+  assert.equal("attention" in history, false);
+
+  const restored = new FleetView();
+  restored.restoreHistory(history);
+  assert.deepEqual(restored.snapshot().attention.sessions, []);
+  assert.deepEqual(restored.snapshot().observations, []);
 });
 
 test("replacement after rename cannot receive another file's persistence receipt", async (t) => {

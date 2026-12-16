@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { projectMetadata } from "./projects.mjs";
+import { AttentionProjection } from "./attention.mjs";
 
 export const COMPONENTS = [
   "odysseus",
@@ -415,6 +416,7 @@ export class FleetView {
     now = Date.now,
     staleAfterMs = 15000,
     historyLimit = 1000,
+    attentionSessionLimit = 2000,
     instanceId = randomUUID(),
   } = {}) {
     if (
@@ -441,6 +443,10 @@ export class FleetView {
     this.sourceSequences = new Map();
     this.sourceGaps = 0;
     this.history = { status: "memory_only", restartGap: false, pending: false };
+    this.attention = new AttentionProjection({
+      now: this.now,
+      sessionLimit: attentionSessionLimit,
+    });
     this.onHistoryChange = undefined;
   }
 
@@ -475,7 +481,9 @@ export class FleetView {
     this.onHistoryChange?.();
   }
 
-  observe(input) {
+  observe(input, subject) {
+    if (input?.interactive !== undefined)
+      return this.attention.observe(input, subject);
     const projected = observation(input);
     if (!projected || this.sequence === Number.MAX_SAFE_INTEGER) {
       this.invalid = bump(this.invalid);
@@ -666,6 +674,7 @@ export class FleetView {
       resources: this.resources,
       items: [...sessions, ...builds],
       observations: this.observations.slice(),
+      attention: this.attention.snapshot(),
       components: COMPONENTS,
     };
   }

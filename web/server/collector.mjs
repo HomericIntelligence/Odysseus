@@ -58,7 +58,7 @@ export function attachObservationInput(view, input) {
         try {
           const frame = JSON.parse(buffer);
           if (frame.type === "observation")
-            view.observe(frame.observation ?? frame);
+            view.observe(frame.observation ?? frame, frame.subject);
         } catch {
           view.recordCoverageLoss("attachment", "invalid_frame");
         }
@@ -82,6 +82,7 @@ export async function connectObservations({
   caFile,
   allowLocal = false,
   signal,
+  connectImpl = connect,
 }) {
   if (signal?.aborted) return null;
   if (!url) {
@@ -97,7 +98,7 @@ export async function connectObservations({
       ((!allowLocal || !local) && endpoint.protocol !== "tls:")
     )
       throw new Error("TLS observation attachment required");
-    const connection = await connect({
+    const connection = await connectImpl({
       servers: url,
       name: "odysseus-flow-observer",
       timeout: 3000,
@@ -127,7 +128,7 @@ export async function connectObservations({
         }
         try {
           const input = message.json();
-          view.observe(input.observation ?? input);
+          view.observe(input.observation ?? input, message.subject);
         } catch {
           view.recordCoverageLoss("keystone", "invalid_frame");
         }

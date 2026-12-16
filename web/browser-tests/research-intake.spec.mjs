@@ -749,6 +749,7 @@ test("phone intake keeps every navigation action within the viewport", async ({
     .getByRole("button");
   const labels = [
     "System flow",
+    "Attention",
     "Work items",
     "Workers",
     "Pipeline",

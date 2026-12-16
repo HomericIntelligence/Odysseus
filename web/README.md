@@ -114,6 +114,52 @@ Without the optional restart cache, history is memory-only. Loss counters descri
 coverage limits, not an estimate of all missing network packets. Host and item
 correlation require an unambiguous matching generation and owner.
 
+## Observed interactive Attention
+
+The **Attention** view is a separate, read-only projection for unmanaged
+interactive sessions. It does not create Agamemnon resources, task claims,
+execution generations, managed-session controls, or active managed-agent counts.
+Browser attachment and replies are not implemented. See proposed
+[ADR-026](../docs/adr/026-observed-interactive-attention.md) for ownership and
+rollout boundaries.
+
+Adapters publish sanitized full-state observations on
+`hi.fleet.observations.interactive.v1.{cluster}.{account_tier}.{harness}.{session_token}`
+with `interactive.schema = hi/fleet-interactive/v1`. The existing Core NATS
+subscriber covers this subject. Trusted NDJSON input must carry the same exact
+transport subject beside the `type: observation` envelope. Subject identity must
+match the payload; unknown additive payload fields are not forwarded to the
+browser. Raw prompts, model output, tool data, terminal bytes, credentials,
+diffs, transcripts, and permission answers are outside this contract.
+
+The projection groups sessions by cluster and account tier, ranks attention
+state and time in state, and shows source health, freshness, continuity, stuck
+reasons, and coverage counters. Missing heartbeats make the last observation
+stale after 90 seconds; stale never proves offline. Terminal state also reports
+its observation freshness. Sequence gaps remain cumulative even after a later
+contiguous heartbeat restores continuity. Replay metadata and retained sessions
+are bounded: `/api/snapshot` reports the limits under `attention.replayWindow`.
+This is not durable history or unbounded replay protection. An optional
+idle-turn outcome is `completed`, `failed`, `cancelled`, or `interrupted`;
+failed maps to error attention and interrupted maps to waiting input.
+
+Attention is memory-only and is excluded from observation-history persistence.
+After a backend restart or evicted replay window, a fresh full-state heartbeat
+must reconcile current state. Browser notifications require an explicit
+permission action and fire only for a fresh, contiguous transition into
+`blocked_question` or `waiting_input` from the same adapter and session epoch.
+Initial state, epoch changes, gaps, duplicates, replayed transitions, and stream
+reconnection do not notify. Notification text contains harness and session
+identity plus the bounded redacted summary or a generic state label. A disconnected
+stream marks cards as last-reported and heartbeats stale; reconnect establishes a
+new notification baseline.
+
+The repository includes the projection, transport wiring, UI, and fixtures; it
+does not include deployed Hephaestus harness adapters or prove a live provider,
+NATS, Slurm, or cross-cluster path. Those runtime gates and the NATS publisher
+authorization described in [the subject contract](../docs/nats-subjects.md)
+remain separate rollout work.
+
 ## Recorded command output
 
 Select a session, then choose **Load command logs**. This read works independently

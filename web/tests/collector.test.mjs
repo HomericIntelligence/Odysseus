@@ -4,7 +4,15 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { Readable } from "node:stream";
 import { FleetView, RESOURCE_KINDS } from "../server/view.mjs";
-import { attachObservationInput, pollFleet } from "../server/collector.mjs";
+import {
+  attachObservationInput,
+  connectObservations,
+  pollFleet,
+} from "../server/collector.mjs";
+import {
+  interactiveObservation,
+  interactiveSubject,
+} from "./attention-fixture.mjs";
 
 const fixtureCredential = randomBytes(24).toString("base64url");
 
@@ -132,3 +140,68 @@ for (const [name, malformed] of [
     assert.equal(view.snapshot().sources.agamemnon.status, "unavailable");
   });
 }
+
+test("NATS observation collection supplies the authenticated message subject", async () => {
+  const view = new FleetView();
+  let callback;
+  let subscribedSubject;
+  const connection = await connectObservations({
+    view,
+    url: "tls://nats.example:4222",
+    connectImpl: async () => ({
+      subscribe(subject, options) {
+        subscribedSubject = subject;
+        callback = options.callback;
+      },
+      async *status() {},
+      closed: async () => new Promise(() => {}),
+    }),
+  });
+
+  assert.ok(connection);
+  assert.equal(subscribedSubject, "hi.fleet.observations.>");
+  callback(null, {
+    subject: interactiveSubject,
+    data: Buffer.from("{}"),
+    json: () => interactiveObservation(),
+  });
+  assert.equal(view.snapshot().attention.sessions.length, 1);
+
+  callback(null, {
+    subject: interactiveSubject.replace("cluster-a", "cluster-b"),
+    data: Buffer.from("{}"),
+    json: () => interactiveObservation({ eventId: "event-mismatch" }),
+  });
+  assert.equal(view.snapshot().attention.sessions.length, 1);
+  assert.equal(view.snapshot().attention.invalid, 1);
+  assert.equal(view.snapshot().coverageLosses, 0);
+});
+
+test("trusted NDJSON subjects and legacy observations share one collector", async () => {
+  const view = new FleetView();
+  const interactiveFrame = {
+    type: "observation",
+    subject: interactiveSubject,
+    observation: interactiveObservation(),
+  };
+  const legacyFrame = {
+    type: "observation",
+    observation: {
+      source: "hephaestus",
+      target: "odysseus",
+      eventId: "legacy-event",
+      operation: "publish",
+      observedAt: "2026-11-26T14:03:11.000Z",
+    },
+  };
+  const input = Readable.from([
+    `${JSON.stringify(interactiveFrame)}\n${JSON.stringify(legacyFrame)}\n`,
+  ]);
+
+  attachObservationInput(view, input);
+  await once(input, "end");
+
+  assert.equal(view.snapshot().attention.sessions.length, 1);
+  assert.equal(view.snapshot().observations.length, 1);
+  assert.equal(view.snapshot().observations[0].eventId, "legacy-event");
+});

@@ -33,6 +33,7 @@ choice, its context, decision rationale, and consequences.
 | [023](023-defer-multi-host-nomad-scheduling.md) | Defer Multi-Host Nomad Scheduling to a Future Phase | Proposed | — | — |
 | [024](024-one-homeric-nats-application-account.md) | One Homeric NATS Application Account with Per-Role Authorization | Proposed | Conflicting Decision 3 portions of Proposed [ADR-009](009-nats-authentication.md) and [ADR-010](010-nats-mtls-subject-scoped-auth.md), only if accepted | — |
 | [025](025-isolate-legacy-credential-broker.md) | Migrate Legacy Harness Credentials to an Exact Pod-Namespace Host Broker | Proposed | — | — |
+| [026](026-observed-interactive-attention.md) | Observed Interactive Sessions in the Fleet Attention View | Proposed | — | — |
 
 ## How to Create a New ADR
 
