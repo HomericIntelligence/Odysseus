@@ -86,6 +86,11 @@ const recordFields = [
   "enforcementStatus",
   "provider",
   "credentialExpiryAt",
+  "backend",
+  "purpose",
+  "platform",
+  "mode",
+  "exclusiveGroup",
 ];
 const traceFields = [
   "eventId",
@@ -417,6 +422,7 @@ export class FleetView {
     staleAfterMs = 15000,
     historyLimit = 1000,
     attentionSessionLimit = 2000,
+    fleetConfig,
     instanceId = randomUUID(),
   } = {}) {
     if (
@@ -447,7 +453,27 @@ export class FleetView {
       now: this.now,
       sessionLimit: attentionSessionLimit,
     });
+    this.fleetConfig = { status: "not_configured", fleets: [], pools: [] };
+    this.setFleetConfiguration(fleetConfig);
     this.onHistoryChange = undefined;
+  }
+
+  setFleetConfiguration(input) {
+    if (input === undefined) return;
+    if (
+      !input ||
+      typeof input !== "object" ||
+      !["configured", "unavailable", "not_configured"].includes(input.status) ||
+      !Array.isArray(input.fleets) ||
+      !Array.isArray(input.pools)
+    )
+      throw new Error("Invalid fleet configuration");
+    this.fleetConfig = structuredClone({
+      status: input.status,
+      ...(typeof input.reason === "string" ? { reason: input.reason } : {}),
+      fleets: input.fleets,
+      pools: input.pools,
+    });
   }
 
   setResources(kind, items) {
@@ -675,6 +701,7 @@ export class FleetView {
       items: [...sessions, ...builds],
       observations: this.observations.slice(),
       attention: this.attention.snapshot(),
+      fleetConfig: this.fleetConfig,
       components: COMPONENTS,
     };
   }

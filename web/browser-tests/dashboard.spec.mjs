@@ -254,3 +254,170 @@ test("host filters apply to registered worker cards", async ({ page }) => {
   await expect(page.locator(".worker-card")).toHaveCount(1);
   await expect(page.locator(".worker-card")).toContainText("m1-worker");
 });
+
+test("configured fleet targets and observed multi-site capacity stay distinct", async ({
+  page,
+}) => {
+  view.setFleetConfiguration({
+    status: "configured",
+    fleets: [
+      {
+        name: "homeric-fleet-container",
+        displayName: "Homeric Fleet · container laptop",
+        executionPools: [
+          "laptop-container",
+          "m1-agents",
+          "m2-agents",
+          "m1-builds",
+        ],
+        capacity: 108,
+        expectedCapacity: 108,
+        expectedCapacityByHost: { laptop: 12, m1: 48, m2: 48 },
+      },
+    ],
+    pools: [
+      {
+        name: "laptop-container",
+        host: "laptop",
+        backend: "container",
+        purpose: "agents",
+        platform: "linux/arm64",
+        exclusiveGroup: "laptop-comparison",
+        workers: 1,
+        conversationsPerWorker: 12,
+        agentCapacity: 12,
+        allocation: { cpus: 8, memoryGiB: 12, gpus: 0 },
+        admissionEnabled: false,
+        scheduleEnabled: false,
+        imageState: "unresolved",
+        workerIds: ["laptop-container-01"],
+      },
+      {
+        name: "m1-agents",
+        host: "m1",
+        backend: "slurm",
+        purpose: "agents",
+        platform: "linux/amd64",
+        workers: 2,
+        conversationsPerWorker: 24,
+        agentCapacity: 48,
+        allocation: { cpus: 72, memoryGiB: 288, gpus: 0 },
+        admissionEnabled: false,
+        scheduleEnabled: false,
+        imageState: "unresolved",
+        workerIds: ["m1-agents-01", "m1-agents-02"],
+        slurm: {
+          partition: "main",
+          transport: "ssh-attach",
+          containerPlugin: "pyxis",
+        },
+      },
+      {
+        name: "m2-agents",
+        host: "m2",
+        backend: "slurm",
+        purpose: "agents",
+        platform: "linux/amd64",
+        workers: 2,
+        conversationsPerWorker: 24,
+        agentCapacity: 48,
+        allocation: { cpus: 72, memoryGiB: 288, gpus: 0 },
+        admissionEnabled: false,
+        scheduleEnabled: false,
+        imageState: "unresolved",
+        workerIds: ["m2-agents-01", "m2-agents-02"],
+        slurm: {
+          partition: "cpuonly",
+          transport: "ssh-attach",
+          containerPlugin: "pyxis",
+        },
+      },
+    ],
+  });
+  view.setResources("pools", [
+    {
+      id: "m1-agents",
+      name: "M1 agents",
+      capacity: 48,
+      host: "m1",
+      backend: "slurm",
+      purpose: "agents",
+      status: "ready",
+    },
+  ]);
+  view.setResources("workers", [
+    {
+      id: "m1-agents-01",
+      host: "m1",
+      poolId: "m1-agents",
+      allocationId: "slurm-101",
+      capacity: 24,
+      status: "draining",
+      generation: 1,
+    },
+    {
+      id: "m2-agents-01",
+      host: "m2",
+      poolId: "m2-agents",
+      allocationId: "slurm-201",
+      capacity: 24,
+      status: "running",
+      generation: 1,
+    },
+  ]);
+  view.setResources("sessions", [
+    {
+      ...session(),
+      id: "m1-session",
+      taskId: "m1-task",
+      agentId: "m1-agent",
+      workerId: "m1-agents-01",
+      host: "m1",
+      poolId: "m1-agents",
+      claimStatus: "claimed",
+      activity: "tool_running",
+      lastActivityAt: new Date().toISOString(),
+    },
+    {
+      ...session(),
+      id: "m2-session",
+      taskId: "m2-task",
+      agentId: "m2-agent",
+      workerId: "m2-agents-01",
+      host: "m2",
+      poolId: "m2-agents",
+      claimStatus: "reserved",
+      activity: "idle",
+      lastActivityAt: new Date().toISOString(),
+    },
+  ]);
+  await openDashboard(page);
+  await page.getByRole("button", { name: "Workers", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Fleet capacity", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Homeric Fleet · container laptop", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("108 logical conversation slots")).toBeVisible();
+  await expect(
+    page.getByText("1 / 48 observed active issue agents", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("0 / 48 observed active issue agents", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("main · ssh-attach · pyxis")).toBeVisible();
+  await expect(page.getByText("cpuonly · ssh-attach · pyxis")).toBeVisible();
+  const observedPool = page.locator(".capacity-card", {
+    hasText: "Observed pool",
+  });
+  await expect(observedPool).toContainText("m1-agents");
+  await expect(observedPool).toContainText("48");
+  await expect(
+    page.locator(".worker-card", { hasText: "m1-agents-01" }),
+  ).toContainText("draining");
+  await expect(
+    page.locator(".worker-card", { hasText: "m2-agents-01" }),
+  ).toContainText("running");
+  await expect(page.getByText("No observed pools")).toHaveCount(0);
+});

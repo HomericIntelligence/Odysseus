@@ -22,6 +22,7 @@ and experiment execution remain implementation work.
 | Variable | Purpose |
 |---|---|
 | `ODYSSEUS_WEB_PORT` | Loopback port; default `8765` |
+| `ODYSSEUS_MYRMIDONS_DIR` | Optional Myrmidons dataset checkout containing `fleets/` and `pools/`; displays configured fleet targets and execution pools separately from observed controller records |
 | `ODYSSEUS_OBSERVATION_HISTORY_DIR` | Optional canonical owner-only directory outside source and shared scratch for the bounded observation restart cache |
 | `ODYSSEUS_AGAMEMNON_URL` | Supported controller endpoint; HTTPS except for loopback HTTP |
 | `AGAMEMNON_API_KEY` | Backend credential for the controller |
@@ -113,6 +114,30 @@ remain visible. Historical traffic is bounded to 250 observations by default.
 Without the optional restart cache, history is memory-only. Loss counters describe observed
 coverage limits, not an estimate of all missing network packets. Host and item
 correlation require an unambiguous matching generation and owner.
+
+## Configured fleet targets and observed capacity
+
+The **Workers** view separates desired configuration from observed controller
+records. Set `ODYSSEUS_MYRMIDONS_DIR` to a Myrmidons dataset checkout. The
+backend reads only regular `fleets/*.yaml` and `pools/*.yaml` files (rejecting
+symlinks and oversized or malformed manifests), validates the supported
+`Fleet` and `ExecutionPool` v1 fields, and reloads the projection every
+30 seconds. Files without an `executionPools` selection remain agent-only
+Fleets and are ignored by this capacity projection. Configured output exposes
+only stable pool/worker identities, resources, schedule switches, admission
+switches, image resolution state, and Slurm placement metadata; private profile
+references are excluded.
+
+Configured targets appear separately from observed capacity. The site cards
+for Laptop, M1, M2 and any unassigned host use observed Agamemnon worker and
+session records. Active issue agents use the same strict rule as the headline
+counter: a claimed issue session with recent model or tool activity. Reserved
+claims, idle conversations, stale observations, draining workers and missing
+allocations remain visible without becoming active agents. An ambiguous agent
+identity reported at multiple sites is excluded from site totals. Configured
+pool admission and schedule flags are desired policy only: the web view does
+not enable admission, submit Slurm allocations, drain workers, or cancel
+execution.
 
 ## Observed interactive Attention
 
