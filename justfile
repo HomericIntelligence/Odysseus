@@ -359,6 +359,7 @@ test-justfile-recipes:
     bash tests/test-justfile-recipes.sh
     bash tests/test-config-validators.sh
     bash tests/test-lane-models.sh
+    pixi run --locked python tests/test_slurm_preflight.py
 
 # Print the pinned ADR-020 lane model IDs (issue #465) as a markdown table.
 # Validates the canonical pin file configs/lane-models.yaml first.
@@ -569,6 +570,15 @@ fleet-verify:
 # Run fleet integration tests
 fleet-test:
     cd infrastructure/AchaeanFleet && just test
+
+# Read-only Slurm/Pyxis preflight for an M1/M2 ExecutionPool (no job submitted).
+# Requires an active SSH/Teleport session; see docs/runbooks/fleet-slurm-preflight.md.
+fleet-slurm-preflight SITE="m1" *ARGS:
+    pixi run --locked python tools/fleet/slurm_preflight.py --site {{ SITE }} {{ ARGS }}
+
+# Unit tests for the read-only Slurm/Pyxis preflight tool
+test-slurm-preflight:
+    pixi run --locked python tests/test_slurm_preflight.py
 
 # Push images to registry
 fleet-push:
