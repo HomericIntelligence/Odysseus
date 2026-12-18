@@ -63,6 +63,9 @@ const server = createDashboardServer({
 const port = Number(process.env.ODYSSEUS_WEB_PORT ?? 8765);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("Invalid web port");
+const host = process.env.ODYSSEUS_WEB_HOST ?? "127.0.0.1";
+if (typeof host !== "string" || host.length === 0)
+  throw new Error("Invalid web host");
 // Own the port before touching its cache. HTTP intake waits for complete restore.
 let ready = false;
 const requestHandler = server.listeners("request")[0];
@@ -80,7 +83,7 @@ server.on("request", (request, response) => {
 });
 await new Promise((resolve, reject) => {
   server.once("error", reject);
-  server.listen(port, "127.0.0.1", resolve);
+  server.listen(port, host, resolve);
 });
 const history = await openObservationHistory({
   view,
@@ -110,7 +113,7 @@ const shutdown = async () => {
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
 ready = true;
-console.log(`Odysseus Fleet: http://127.0.0.1:${port}`);
+console.log(`Odysseus Fleet: http://${host}:${port}`);
 const poll = async () => {
   await pollFleet({
     view,
