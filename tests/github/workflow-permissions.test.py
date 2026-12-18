@@ -186,20 +186,39 @@ def assert_build_publish() -> None:
 
 def assert_release_publish() -> None:
     workflow = load_workflow(".github/workflows/release.yml")
-    publish = job(workflow, "publish")
-    condition = publish.get("if", "")
-    assert "github.event_name == 'push'" in condition
-    assert "startsWith(github.ref, 'refs/tags/')" in condition
-    assert permissions(publish) == {"contents": "write"}, (
-        "release publishing must grant exactly contents:write"
+    publish = job(workflow, "release-linux-x86")
+    dry_run = job(workflow, "package-linux-x86")
+    assert publish.get("if") == "github.ref_type == 'tag'", (
+        "release publishing must be restricted to tag refs"
     )
+    expected_shared = (
+        "HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@"
+    )
+    assert str(publish.get("uses", "")).startswith(expected_shared)
+    assert str(dry_run.get("uses", "")).startswith(expected_shared)
+    assert dry_run.get("if") == "github.ref_type != 'tag'", (
+        "packaging dry-run must never run on a tag"
+    )
+    assert str(publish["with"].get("publish")).lower() == "true"
+    assert str(dry_run["with"].get("publish")).lower() == "false"
+    expected_permissions = {
+        "contents": "write",
+        "packages": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    # GitHub requires a reusable-workflow caller to allow every permission a
+    # possible called job declares. The shared workflow's build jobs downgrade
+    # to contents:read and its publishing jobs are skipped on the dry-run path.
+    assert permissions(publish) == expected_permissions
+    assert permissions(dry_run) == expected_permissions
     writers = {
         name: permissions(value)
         for name, value in workflow["jobs"].items()
         if isinstance(value, dict)
         and any(permission == "write" for permission in permissions(value).values())
     }
-    assert writers == {"publish": {"contents": "write"}}, (
+    assert set(writers) == {"release-linux-x86", "package-linux-x86"}, (
         f"unexpected Release write grants: {writers!r}"
     )
 
