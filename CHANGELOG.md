@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+### Added
+- Top-level release installer: `scripts/release/build_installer.py` bundles the latest published release artifacts from every component repository into `odysseus-installer-<version>.tar.gz` with per-component metadata, checksum verification, and an install script. The tag release workflow builds and attaches the installer and its `.sha256` checksum.
+
 ### Security
 
 - NATS leaf and server configs now require authentication (fail-closed) on
@@ -115,4 +120,5 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `pixi.toml` with `just` dependency.
 - Local dev symlinks for all submodule paths (dev convenience, not portable).
 
-[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/b10bfdd...HEAD
+[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.0
