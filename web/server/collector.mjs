@@ -101,7 +101,9 @@ export async function connectObservations({
     )
       throw new Error("TLS observation attachment required");
     if (Boolean(certFile) !== Boolean(keyFile))
-      throw new Error("TLS client certificate and key must be provided together");
+      throw new Error(
+        "TLS client certificate and key must be provided together",
+      );
     const tls =
       caFile || certFile || keyFile
         ? {
