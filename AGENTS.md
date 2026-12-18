@@ -165,7 +165,7 @@ Source: `e2e/claude-myrmidon.py:259` — `--allowedTools Bash,Read,Write,Edit,Gl
 - `gh pr create`, `gh pr merge --auto --squash` — open PRs and enable the
   repository-supported squash auto-merge on an authorized PR
 - `git add`, `git commit` — stage and commit changes on a feature branch
-- `git push -u origin <branch>` — push a feature branch (never `main` or `--force`)
+- `git push -u origin <branch>` — push a feature branch (never `main` or `--force`; `--force-with-lease` is permitted)
 - `just <recipe>`, `pixi run <task>` — task execution (this contract mandates these
   over direct script invocation)
 - `markdownlint <file>` — validate markdown before committing
@@ -193,8 +193,8 @@ The following actions are unconditionally prohibited:
   Agamemnon is the replacement.
 - **Commit secrets** — never commit `.env`, API keys, `AGAMEMNON_API_KEY`,
   `GITHUB_TOKEN`, or any credential.
-- **Force-push** — `git push --force` and `git push --force-with-lease` are prohibited
-  on all branches.
+- **Force-push without lease** — `git push --force` is prohibited on all branches.
+  `git push --force-with-lease` is permitted.
 - **Skip hooks** — never pass `--no-verify` to git commands.
 - **Edit `.github/workflows/`** without a human reviewer approving the change.
 - **Edit canonical configs without coordination** — `configs/nomad/` and `configs/nats/`
