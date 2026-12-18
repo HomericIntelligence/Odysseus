@@ -4,7 +4,7 @@
 FROM node:22.12-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN npm ci
 COPY . .
 RUN npm run build
 
@@ -14,7 +14,7 @@ ENV NODE_ENV=production \
     ODYSSEUS_WEB_HOST=0.0.0.0 \
     ODYSSEUS_WEB_PORT=8765
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts \
+RUN npm ci --omit=dev \
     && chown -R node:node /app
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node server ./server
