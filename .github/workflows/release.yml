@@ -134,6 +134,12 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
         run: python3 scripts/extract_release_notes.py
 
+      - name: Build bundled release installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: python3 scripts/release/build_installer.py --version "$VERSION" --output-dir dist
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v0.1.15 (commit SHA verified via annotated tag dereference)
         with:
@@ -141,3 +147,6 @@ jobs:
           body_path: ${{ steps.notes.outputs.notes_file }}
           draft: false
           prerelease: false
+          files: |
+            dist/odysseus-installer-${{ steps.tag.outputs.version }}.tar.gz
+            dist/odysseus-installer-${{ steps.tag.outputs.version }}.tar.gz.sha256
