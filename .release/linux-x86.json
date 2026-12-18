@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "repository": "HomericIntelligence/Odysseus",
+  "description": "Odysseus Fleet web application linux/amd64 container image",
+  "version": {
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "sources": [
+      {
+        "type": "toml",
+        "path": "pixi.toml",
+        "key": "workspace.version"
+      }
+    ]
+  },
+  "notes": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "name": "fleet-web-image",
+      "profile": "oci",
+      "runner": "ubuntu-24.04",
+      "timeout_minutes": 30,
+      "image": "ghcr.io/homericintelligence/odysseus-fleet",
+      "dockerfile": "web/Dockerfile",
+      "context": "web",
+      "smoke": "set -euo pipefail; test \"$(docker image inspect --format '{{.Os}}/{{.Architecture}}' \"$RELEASE_IMAGE\")\" = linux/amd64; cleanup() { if [ -n \"${cid:-}\" ]; then docker rm -f \"$cid\" >/dev/null 2>&1 || :; fi; }; trap cleanup EXIT; cid=$(docker run -d \"$RELEASE_IMAGE\"); ok=0; for i in $(seq 1 30); do if docker exec \"$cid\" node -e \"fetch('http://127.0.0.1:8765/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\" >/dev/null 2>&1; then ok=1; break; fi; sleep 1; done; if [ \"$ok\" -ne 1 ]; then docker logs \"$cid\"; exit 1; fi",
+      "sbom": true,
+      "moving_tags": [
+        "latest"
+      ],
+      "publish": [
+        "github"
+      ]
+    }
+  ]
+}
