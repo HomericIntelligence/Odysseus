@@ -37,7 +37,7 @@
       "kind": "references",
       "assets": [],
       "containers": [
-        {"repository": "ghcr.io/homericintelligence/nestor", "tag": "{version}"}
+        {"repository": "ghcr.io/homericintelligence/nestor-agent", "tag": "{version}"}
       ]
     },
     {
