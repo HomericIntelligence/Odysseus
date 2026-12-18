@@ -21,8 +21,12 @@ commands and `.release/linux-x86.json` configuration.
 4. **Read-only build, restricted publish.** Build and smoke jobs have
    `contents: read` and no registry credentials. The publishing job runs in the
    `release` environment and is the only job with release/registry write
-   permissions. PyPI publication uses the `pypi` environment and OIDC trusted
-   publishing.
+   permissions. GitHub requires a reusable-workflow caller to allow every
+   permission a possible called job declares; the called preflight/build jobs
+   downgrade themselves to `contents: read`, and publishing jobs are skipped on
+   dry-runs (`publish: false`). PyPI publication uses the `pypi` environment and
+   OIDC trusted publishing from a same-repository caller job, because PyPI does
+   not accept a reusable workflow as a Trusted Publisher.
 5. **Every artifact is verified before publication.** Non-OCI artifacts are
    staged, smoke-tested on an Ubuntu x86-64 runner, checksummed, uploaded to a
    draft release, and checked against the draft asset list. OCI images are
@@ -111,6 +115,30 @@ For each repository:
    verify the resulting GitHub Release.
 5. Enable `release` and `pypi` environment protections and a protected tag
    ruleset where the repository owner requires them.
+
+## Documented equivalents and blockers
+
+Some repositories keep a tag publisher with repository-specific policy gates
+and use the shared workflow for PR/main packaging validation. Their tag path is
+still tag-only and produces Linux x86-64 artifacts:
+
+- **Scylla** keeps the OIDC/PyPI publisher enforced by
+  `scripts/check_release_pipeline.py`, and now attaches smoke-installed
+  distributions and `SHA256SUMS` to the tag GitHub Release.
+- **Argus** keeps its exporter bundle and Atlas image tag release, plus main
+  development image builds.
+- **Charybdis** keeps its amd64/arm64 binary and multi-arch container release
+  with Trivy scanning, provenance, and SBOM attestation.
+- **AchaeanFleet** keeps its vessel image matrix, which builds local base images
+  in the same job before building the vessel.
+- **Odyssey** keeps its Mojo package, conda, platform-tagged wheel, source
+  archive, and container release pipeline in `release.yml`.
+- **Hephaestus** keeps its protected PyPI trusted-publishing and docs recovery
+  flow in `release.yml`.
+- **Athena** keeps its signed-tag, plugin-archive, and npm provenance release.
+  Athena's repository Actions allowlist blocks external reusable workflows
+  (including Proteus), so no shared-workflow caller is added without an
+  explicit policy change.
 
 ## Rollout status and evidence
 
