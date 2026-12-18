@@ -6,13 +6,17 @@ import { createCommandService } from "./commands.mjs";
 import { createSessionOutputService } from "./session-output.mjs";
 import { pollProjects } from "./projects.mjs";
 import { openObservationHistory } from "./observation-history.mjs";
+import { loadFleetConfiguration } from "./fleet-config.mjs";
 import {
   attachObservationInput,
   connectObservations,
   pollFleet,
 } from "./collector.mjs";
 
-const view = new FleetView({ historyLimit: 250 });
+const fleetConfig = await loadFleetConfiguration(
+  process.env.ODYSSEUS_MYRMIDONS_DIR,
+);
+const view = new FleetView({ historyLimit: 250, fleetConfig });
 const commands = createCommandService(
   process.env.ODYSSEUS_ENABLE_COMMANDS === "1"
     ? {
@@ -129,6 +133,17 @@ const pollProjectView = async () => {
   if (!closing) setTimeout(pollProjectView, 30000).unref();
 };
 void pollProjectView();
+const pollFleetConfiguration = async () => {
+  try {
+    view.setFleetConfiguration(
+      await loadFleetConfiguration(process.env.ODYSSEUS_MYRMIDONS_DIR),
+    );
+  } catch {
+    // Keep the last validated configuration; never crash the observer loop.
+  }
+  if (!closing) setTimeout(pollFleetConfiguration, 30000).unref();
+};
+if (process.env.ODYSSEUS_MYRMIDONS_DIR) void pollFleetConfiguration();
 if (process.argv.includes("--flow-stdin"))
   attachObservationInput(view, process.stdin);
 nats = await connectObservations({
@@ -136,6 +151,8 @@ nats = await connectObservations({
   url: process.env.ODYSSEUS_NATS_URL,
   credsFile: process.env.ODYSSEUS_NATS_CREDS_FILE,
   caFile: process.env.ODYSSEUS_NATS_CA_FILE,
+  certFile: process.env.ODYSSEUS_NATS_CERT_FILE,
+  keyFile: process.env.ODYSSEUS_NATS_KEY_FILE,
   allowLocal: process.env.ODYSSEUS_NATS_ALLOW_LOCAL === "1",
   signal: observationAbort.signal,
 });

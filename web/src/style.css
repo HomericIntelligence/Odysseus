@@ -648,6 +648,87 @@ tbody tr:hover {
   color: #5a7761;
   padding: 25px 0 30px;
 }
+.capacity-panel .notice {
+  margin: 14px 20px 0;
+}
+.capacity-section {
+  padding: 20px 22px;
+  border-bottom: 1px solid #293a2e;
+}
+.capacity-section:last-child {
+  border-bottom: 0;
+}
+.capacity-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.capacity-section-heading h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #a0bc9c;
+}
+.capacity-section-heading span {
+  font-size: 9px;
+  color: #789080;
+}
+.capacity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.capacity-pool-grid {
+  margin-top: 14px;
+}
+.capacity-card {
+  border: 1px solid #334b46;
+  border-radius: 8px;
+  background: #10211e;
+  padding: 16px;
+}
+.capacity-card h3 {
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
+}
+.capacity-card p {
+  font-size: 10px;
+  color: #94aa9c;
+  line-height: 1.5;
+}
+.capacity-card .capacity-target-note {
+  color: #7f9b87;
+  margin-top: 4px;
+}
+.capacity-card dl {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) 1fr;
+  gap: 6px 12px;
+  font-size: 10px;
+  margin-top: 12px;
+}
+.capacity-card dt {
+  color: #86a08a;
+}
+.capacity-card dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: #cbdcc4;
+}
+.capacity-note {
+  border: 1px dashed #334b46;
+  border-radius: 8px;
+  padding: 15px;
+  color: #8ea197;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.capacity-note code {
+  color: #cbdcc4;
+}
 .worker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -924,6 +1005,16 @@ tbody tr:hover {
   .detail-panel {
     width: 100%;
     margin-left: 0;
+  }
+  .capacity-section {
+    padding: 16px;
+  }
+  .capacity-grid {
+    grid-template-columns: 1fr;
+  }
+  .capacity-section-heading {
+    flex-direction: column;
+    gap: 4px;
   }
   .app-shell:has(.detail-panel:not([hidden])) .main {
     width: 100%;

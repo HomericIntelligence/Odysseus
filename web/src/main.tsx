@@ -12,7 +12,13 @@ import { SessionOutput } from "./SessionOutput";
 import { ProjectsPanel } from "./ProjectsPanel";
 import { ResearchIntake } from "./ResearchIntake";
 import { AttentionPanel } from "./AttentionPanel";
+import {
+  FleetCapacity,
+  type WorkerRecord,
+  type PoolRecord,
+} from "./FleetCapacity";
 import { attentionTransitions, type AttentionSnapshot } from "./attention";
+import { summarizeCapacity, type FleetConfig } from "./capacity";
 import type { ProjectsProjection } from "./pipeline";
 import "./style.css";
 
@@ -85,6 +91,7 @@ type Snapshot = {
   history?: ObservationHistory;
   projects?: ProjectsProjection;
   attention?: AttentionSnapshot;
+  fleetConfig?: FleetConfig;
   cursor: string;
   generatedAt: string;
   items: Item[];
@@ -461,6 +468,13 @@ function App() {
     [items, workers, snapshot?.observations],
   );
   const working = live ? activeAgentCount(items, now) : 0;
+  const capacity = summarizeCapacity({
+    fleetConfig: snapshot?.fleetConfig,
+    resources: snapshot?.resources ?? {},
+    items,
+    now,
+    ownershipLive,
+  });
   const showPacket = (p: Packet) => {
     setPacket(p);
     setHistorySelection(p.origin === "restored");
@@ -859,51 +873,18 @@ function App() {
             }}
           />
         ) : tab === "Workers" ? (
-          <section className="panel">
-            <div className="panel-heading">
-              <h2>Workers & allocations</h2>
-              <span>{snapshot?.resources.workers?.length ?? 0} registered</span>
-            </div>
-            <div className="worker-grid">
-              {(snapshot?.resources.workers ?? [])
-                .filter(
-                  (worker) =>
-                    matchQuery(worker) && (!host || worker.host === host),
-                )
-                .map((worker) => (
-                  <button
-                    className="worker-card"
-                    key={worker.id}
-                    onClick={() => {
-                      setSelected({ ...worker, kind: "worker" });
-                      setPacket(null);
-                    }}
-                  >
-                    <span className="eyebrow">{display(worker.host)}</span>
-                    <h3>{worker.id}</h3>
-                    <p>{display(worker.poolId)}</p>
-                    <dl>
-                      <dt>Allocation</dt>
-                      <dd>{display(worker.allocationId)}</dd>
-                      <dt>Status</dt>
-                      <dd>{display(worker.status)}</dd>
-                      <dt>Generation</dt>
-                      <dd>{display(worker.generation)}</dd>
-                    </dl>
-                  </button>
-                ))}
-              {!snapshot?.resources.workers?.length && (
-                <div className="empty">
-                  <span>▦</span>
-                  <h3>No registered workers</h3>
-                  <p>
-                    Workers appear after Agamemnon reports their registration.
-                    The 108-agent target is not a live capacity measurement.
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
+          <FleetCapacity
+            summary={capacity}
+            config={snapshot?.fleetConfig}
+            pools={(snapshot?.resources.pools ?? []) as PoolRecord[]}
+            workers={workers as WorkerRecord[]}
+            query={query}
+            hostFilter={host}
+            onSelect={(worker) => {
+              setSelected({ ...worker, kind: "worker" });
+              setPacket(null);
+            }}
+          />
         ) : (
           <div
             className={`lower-grid ${tab === "Work items" ? "items-only" : ""}`}

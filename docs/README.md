@@ -61,6 +61,7 @@ Step-by-step guides for common operational tasks. Execute each runbook top-to-bo
 | [Add a New Host](runbooks/add-new-host.md) | Adding a new machine to the HomericIntelligence mesh |
 | [Add a New Agent Type](runbooks/add-new-agent-type.md) | Creating a new agent type and integrating it into the ecosystem |
 | [WSL2 Rootless Podman Setup](runbooks/wsl2-podman-setup.md) | Enabling rootless podman on WSL2 for local development |
+| [Fleet Slurm/Pyxis Preflight](runbooks/fleet-slurm-preflight.md) | Read-only preflight for an M1/M2 Fleet ExecutionPool before worker qualification |
 | [Disaster Recovery](runbooks/disaster-recovery.md) | Recovery procedures for system failure scenarios (e.g., primary Agamemnon host loss) |
 
 ---
