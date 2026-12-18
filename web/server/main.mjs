@@ -151,6 +151,8 @@ nats = await connectObservations({
   url: process.env.ODYSSEUS_NATS_URL,
   credsFile: process.env.ODYSSEUS_NATS_CREDS_FILE,
   caFile: process.env.ODYSSEUS_NATS_CA_FILE,
+  certFile: process.env.ODYSSEUS_NATS_CERT_FILE,
+  keyFile: process.env.ODYSSEUS_NATS_KEY_FILE,
   allowLocal: process.env.ODYSSEUS_NATS_ALLOW_LOCAL === "1",
   signal: observationAbort.signal,
 });

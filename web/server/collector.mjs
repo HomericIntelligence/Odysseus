@@ -80,6 +80,8 @@ export async function connectObservations({
   url,
   credsFile,
   caFile,
+  certFile,
+  keyFile,
   allowLocal = false,
   signal,
   connectImpl = connect,
@@ -98,6 +100,16 @@ export async function connectObservations({
       ((!allowLocal || !local) && endpoint.protocol !== "tls:")
     )
       throw new Error("TLS observation attachment required");
+    if (Boolean(certFile) !== Boolean(keyFile))
+      throw new Error("TLS client certificate and key must be provided together");
+    const tls =
+      caFile || certFile || keyFile
+        ? {
+            ...(caFile ? { caFile } : {}),
+            ...(certFile ? { certFile } : {}),
+            ...(keyFile ? { keyFile } : {}),
+          }
+        : undefined;
     const connection = await connectImpl({
       servers: url,
       name: "odysseus-flow-observer",
@@ -106,9 +118,7 @@ export async function connectObservations({
       ...(credsFile
         ? { authenticator: credsAuthenticator(await readFile(credsFile)) }
         : {}),
-      ...(endpoint.protocol === "tls:"
-        ? { tls: caFile ? { caFile } : {} }
-        : {}),
+      ...(endpoint.protocol === "tls:" && tls ? { tls } : {}),
     });
     if (signal?.aborted) {
       await connection.close();

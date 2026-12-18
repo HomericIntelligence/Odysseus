@@ -29,6 +29,8 @@ and experiment execution remain implementation work.
 | `ODYSSEUS_NATS_URL` | Optional TLS observation endpoint |
 | `ODYSSEUS_NATS_CREDS_FILE` | Private NATS credentials file for the observation subscription |
 | `ODYSSEUS_NATS_CA_FILE` | Optional private CA bundle for the TLS connection |
+| `ODYSSEUS_NATS_CERT_FILE` | Optional client certificate for mutual TLS with `ODYSSEUS_NATS_KEY_FILE` |
+| `ODYSSEUS_NATS_KEY_FILE` | Optional private client key for mutual TLS with `ODYSSEUS_NATS_CERT_FILE` |
 | `ODYSSEUS_NATS_ALLOW_LOCAL` | `1` permits a plaintext literal-loopback broker for local testing |
 | `ODYSSEUS_ENABLE_RESEARCH_INTAKE` | `1` enables the Nestor intake proxy using backend credentials |
 | `ODYSSEUS_NESTOR_URL` | Nestor HTTP endpoint; HTTPS except for loopback HTTP |
