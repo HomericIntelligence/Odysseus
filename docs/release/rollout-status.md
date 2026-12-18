@@ -6,22 +6,22 @@ CI dry-run evidence are present.
 
 | Repository | Status | Evidence | Remaining operator action |
 |---|---|---|---|
-| Proteus | Implementation in review | PR #273: shared workflow, config, validator tests | Merge PR; configure protected tags/environments; cut tag |
-| Odysseus | Pending | — | — |
-| AchaeanFleet | Pending | — | — |
-| Agamemnon | Pending | — | — |
-| Argus | Pending | — | — |
-| Athena | Pending | — | — |
-| Charybdis | Pending | — | — |
-| Hephaestus | Pending | — | — |
-| Hermes | Pending | — | — |
-| Keystone | Pending | — | — |
-| Mnemosyne | Pending | — | — |
-| Myrmidons | Pending | — | — |
-| Nestor | Pending | — | — |
-| Odyssey | Pending | — | — |
-| Scylla | Pending | — | — |
-| Telemachy | Pending | — | — |
+| Proteus | Shared workflow merged | PRs #273, #274, #275, #276 and #279 merged; `tests/unit/test_release_tooling.py` (44 tests) and `package-linux-x86` dry-run green | Protected tag/environment setup; cut a real tag |
+| Telemachy | Merged | PR #378 merged: shared sdist/wheel release, same-repository PyPI OIDC publish job, changelog contract check | Cut v0.1.0 tag after changelog/version promotion |
+| Keystone | PR #706 | Shared x86-64 CPack DEB/RPM/TGZ/ZIP build, smoke install, and release-please `workflow_call` adoption | Merge PR; configure `release` environment; release-please tag |
+| Mnemosyne | Merged | PR #4363 merged: shared portable skills archive release with contract validation | Cut next version tag |
+| Myrmidons | Merged | PR #800 merged: shared portable dataset snapshot release with smoke verification | Cut next version tag |
+| Hermes | Merged | PR #787 merged: shared Python distribution release; GHCR image remains tag-published by publish.yml with provenance | Cut next version tag |
+| Agamemnon | PR #540 | Shared Python package + `linux/amd64` image release; old tag-only publishers removed | Merge PR; verify PyPI trusted publisher still matches `python-client-release.yml` / `pypi` env; cut tag |
+| Nestor | PR #178 | Shared `linux/amd64` image release with clean-install health smoke; tag trigger removed from docker-publish.yml | Merge PR; cut tag |
+| Argus | PR #679 | Shared exporter-bundle packaging dry-run; existing tag release retained for exporter bundle and Atlas image | Merge PR; cut tag |
+| AchaeanFleet | PR #853 | Shared OCI dry-run for base-independent images; existing tag matrix retained for vessels with local bases | Merge PR; cut tag |
+| Charybdis | PR #396 | Shared x86-64 CLI archive dry-run; existing multi-arch container/provenance tag release retained | Merge PR; cut tag |
+| Scylla | PR #2131 | Shared wheel/sdist packaging dry-run; tag release now attaches smoke-installed distributions and SHA256SUMS while retaining PyPI OIDC policy | Merge PR; cut tag |
+| Athena | PR #447 | Shared plugin-archive dry-run; existing signed-tag, plugin-release, and npm provenance path retained | Merge PR; cut tag |
+| Odysseus | PR #558 | Release contract/runbook, Fleet web `linux/amd64` image, shared tag release path, preserved canonical `release` dry-run | Merge PR; cut tag |
+| Odyssey | PR #5872 | Platform-tagged `manylinux_2_39_x86_64` wheel with version sync and smoke install; source-archive packaging dry-run; existing tag release retained | Merge PR; cut tag and verify Mojo release job |
+| Hephaestus | Pending | Shared packaging dry-run config and caller prepared locally | Open PR after Proteus dynamic-version support merges; cut tag |
 
 ## Manual release procedure
 
@@ -31,3 +31,17 @@ CI dry-run evidence are present.
 4. Confirm the tag workflow publishes the draft, all expected assets and image
    digests, and the final readback verification.
 5. Do not move a tag to repair a release. Fix forward with a new tag.
+
+## Known boundaries
+
+- PyPI Trusted Publishing rejects reusable workflows as the publisher. Repos
+  that publish to PyPI keep a same-repository `publish-pypi` job that consumes
+  the shared workflow's `linux-x86-pypi-*` artifacts.
+- Release-please creates tags/releases with `GITHUB_TOKEN`, which cannot trigger
+  a separate `push.tags` workflow. Keystone therefore invokes the shared
+  workflow with `workflow_call` and `existing_release: true`.
+- Repos with existing policy gates that assert their legacy tag workflow shape
+  (Scylla, Athena, Charybdis, AchaeanFleet, Argus, Odyssey, Hephaestus) keep
+  their tag publisher and add the shared packaging dry-run on PR/main.
+- Real tag creation, environment protection, and protected-tag rulesets remain
+  operator actions; no tag or published release is created by this rollout.
