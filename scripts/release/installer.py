@@ -75,21 +75,44 @@ def extract_tar(path: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(path, "r:*") as tar:
         for member in tar.getmembers():
-            safe_archive_target(dest, member.name)
-            if member.issym() or member.islnk():
-                safe_archive_target(dest, member.name)
-        try:
-            tar.extractall(dest, filter="data")
-        except TypeError:
-            tar.extractall(dest)
+            target = safe_archive_target(dest, member.name)
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            if member.issym():
+                if os.path.isabs(member.linkname):
+                    raise SystemExit(f"ERROR: absolute symlink in archive: {member.linkname!r}")
+                link_path = Path(member.name).parent / member.linkname
+                safe_archive_target(dest, str(link_path))
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists() or target.is_symlink():
+                    target.unlink()
+                os.symlink(member.linkname, target)
+                continue
+            if not member.isfile():
+                continue
+            source = tar.extractfile(member)
+            if source is None:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with source, target.open("wb") as handle:
+                shutil.copyfileobj(source, handle)
+            mode = member.mode & 0o777
+            if mode:
+                os.chmod(target, mode)
 
 
 def extract_zip(path: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path) as zf:
-        for name in zf.namelist():
-            safe_archive_target(dest, name)
-        zf.extractall(dest)
+        for info in zf.infolist():
+            target = safe_archive_target(dest, info.filename)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info) as source, target.open("wb") as handle:
+                shutil.copyfileobj(source, handle)
 
 
 def stage_component(component: dict, prefix: Path) -> Path:
