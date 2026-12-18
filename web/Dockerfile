@@ -11,7 +11,6 @@ RUN npm run build
 FROM node:22.12-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
-    ODYSSEUS_WEB_HOST=0.0.0.0 \
     ODYSSEUS_WEB_PORT=8765
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev \
