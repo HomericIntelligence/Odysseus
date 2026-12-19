@@ -20,23 +20,29 @@ export function sourceIsFresh(
   const age = now - Date.parse(source.observedAt);
   return Number.isFinite(age) && age >= -5000 && age <= 15000;
 }
+export function isActiveIssueSession(item: TrackedItem, now: number): boolean {
+  if (
+    item.kind !== "session" ||
+    !item.taskId ||
+    !item.agentId ||
+    !item.workerId ||
+    !Number.isSafeInteger(item.generation) ||
+    item.claimStatus !== "claimed" ||
+    !["running", "model_working", "tool_running"].includes(
+      item.activity ?? "",
+    ) ||
+    !item.lastActivityAt
+  )
+    return false;
+  const age = now - Date.parse(item.lastActivityAt);
+  return Number.isFinite(age) && age >= -5000 && age <= 15000;
+}
 export function activeAgentCount(items: TrackedItem[], now: number): number {
-  const working = items.filter(
-    (item) =>
-      item.kind === "session" &&
-      item.taskId &&
-      item.agentId &&
-      item.workerId &&
-      Number.isSafeInteger(item.generation) &&
-      item.claimStatus === "claimed" &&
-      ["running", "model_working", "tool_running"].includes(
-        item.activity ?? "",
-      ) &&
-      item.lastActivityAt &&
-      now - Date.parse(item.lastActivityAt) >= -5000 &&
-      now - Date.parse(item.lastActivityAt) <= 15000,
-  );
-  return new Set(working.map((item) => item.agentId)).size;
+  return new Set(
+    items
+      .filter((item) => isActiveIssueSession(item, now))
+      .map((item) => item.agentId),
+  ).size;
 }
 export function matchPacket<T extends TrackedItem>(
   items: T[],

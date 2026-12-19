@@ -56,97 +56,72 @@ jobs:
           python3 -c "import py_compile; py_compile.compile('scripts/extract_release_notes.py', doraise=True)"
           echo "OK: release notes extractor is present and importable"
 
-  validate:
-    name: validate-release-assets
-    # Tag-only: real release validation runs only when a vX.Y.Z tag is pushed.
-    # On main push/PR the lightweight `release` dry-run above stands in.
-    if: ${{ startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Extract version from git tag
-        id: tag
-        run: |
-          TAG="${GITHUB_REF#refs/tags/}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Validate semver tag format
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag '$TAG' is not strict semver (vX.Y.Z)"
-            exit 1
-          fi
-
-      - name: Validate version consistency (tag vs pixi.toml vs CHANGELOG)
-        env:
-          EXPECTED_VERSION: ${{ steps.tag.outputs.version }}
-        run: python3 scripts/check_version_consistency.py --expect "$EXPECTED_VERSION"
-
-      - name: Validate CHANGELOG has dated + Unreleased sections
-        env:
-          V: ${{ steps.tag.outputs.version }}
-        run: |
-          if ! grep -q "^## \[$V\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md missing dated section '## [$V] - YYYY-MM-DD'"
-            exit 1
-          fi
-          if ! grep -q "^## \[Unreleased\]$" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md missing '## [Unreleased]' section"
-            exit 1
-          fi
-
-      - name: Run release regression tests
-        run: bash tests/release/release.test.sh
-
-  publish:
-    name: publish-release
-    # Tag-only: never publishes a GitHub Release on main push/PR.
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: validate
+  # Builds and smoke-tests the Fleet web linux/amd64 image without publishing.
+  package-linux-x86:
+    name: package-linux-x86
+    if: github.ref_type != 'tag'
     permissions:
-      contents: write  # Trusted tag-push job creates the GitHub Release.
+      actions: read
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@a8563d79e3f33f2fac4c5220d1061b94a3e50858
+    with:
+      tooling_ref: a8563d79e3f33f2fac4c5220d1061b94a3e50858
+      config_path: .release/linux-x86.json
+      publish: false
+
+  # Builds the top-level installer on tag pushes. The shared Proteus publish
+  # job downloads artifacts matching linux-x86-build-* from this workflow run,
+  # so the uploaded installer assets are included in the release and checksums.
+  build-installer:
+    name: build-installer
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Extract version from git tag
-        id: tag
-        run: |
-          TAG="${GITHUB_REF#refs/tags/}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Extract release notes from CHANGELOG
-        id: notes
-        env:
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: python3 scripts/extract_release_notes.py
 
       - name: Build bundled release installer
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: python3 scripts/release/build_installer.py --version "$VERSION" --output-dir dist
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/build_installer.py --version "${VERSION#v}" --output-dir dist
+          ls -l dist
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v0.1.15 (commit SHA verified via annotated tag dereference)
+      - name: Upload installer release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          body_path: ${{ steps.notes.outputs.notes_file }}
-          draft: false
-          prerelease: false
-          files: |
-            dist/odysseus-installer-${{ steps.tag.outputs.version }}.tar.gz
-            dist/odysseus-installer-${{ steps.tag.outputs.version }}.tar.gz.sha256
+          name: linux-x86-build-installer
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  # The tag publish path builds the image from the tagged commit, pushes the
+  # linux/amd64 digest to GHCR, uploads the manifest/checksums/SBOM to a draft
+  # release, verifies the assets, and publishes the release after readback.
+  release-linux-x86:
+    name: release-linux-x86
+    needs: build-installer
+    if: github.ref_type == 'tag'
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@a8563d79e3f33f2fac4c5220d1061b94a3e50858
+    with:
+      tooling_ref: a8563d79e3f33f2fac4c5220d1061b94a3e50858
+      config_path: .release/linux-x86.json
+      publish: true
+      tag: ${{ github.ref_name }}

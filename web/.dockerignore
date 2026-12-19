@@ -1,0 +1,7 @@
+node_modules
+dist
+tests
+browser-tests
+playwright.config.mjs
+Dockerfile
+.dockerignore
