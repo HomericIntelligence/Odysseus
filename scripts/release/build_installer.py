@@ -222,7 +222,11 @@ def collect_component(
                 }
             )
 
-    if component.get("kind") not in {"references", "container", "pypi"} and not asset_records:
+    if (
+        component.get("kind") not in {"references", "container", "pypi"}
+        and not asset_records
+        and not component.get("allow_empty", False)
+    ):
         raise RuntimeError(f"{name}: no release assets were collected")
 
     record: dict[str, Any] = {

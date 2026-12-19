@@ -14,7 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
 release_dir="$tmp/releases"
 out_dir="$tmp/out"
 config="$tmp/config.json"
-mkdir -p "$release_dir/bundle-demo" "$release_dir/ref-demo"
+mkdir -p "$release_dir/bundle-demo" "$release_dir/ref-demo" "$release_dir/empty-demo"
 
 # Fixture 1: an archive bundle with a checksum file.
 mkdir -p "$tmp/demo-src/demo"
@@ -25,6 +25,9 @@ printf 'v0.1.0\n' > "$release_dir/bundle-demo/tag.txt"
 
 # Fixture 2: a container-only reference component.
 printf 'v0.2.0\n' > "$release_dir/ref-demo/tag.txt"
+
+# Fixture 3: a bundle component whose release has no assets yet.
+printf 'v0.3.0\n' > "$release_dir/empty-demo/tag.txt"
 
 cat > "$config" <<'EOF'
 {
@@ -45,6 +48,14 @@ cat > "$config" <<'EOF'
       "assets": [],
       "containers": [{"repository": "ghcr.io/homericintelligence/demo", "tag": "{tag}"}],
       "pypi_packages": ["demo-pkg"]
+    },
+    {
+      "name": "empty-demo",
+      "display_name": "Empty Demo",
+      "repo": "HomericIntelligence/DemoEmpty",
+      "kind": "bundle",
+      "assets": ["*.tar.gz"],
+      "allow_empty": true
     }
   ]
 }
@@ -86,7 +97,7 @@ if bash "$bundle/install.sh" --check > "$tmp/check.log" 2>&1; then
 else
   fail "bundle --check failed: $(cat "$tmp/check.log")"
 fi
-if grep -q "bundle-demo" "$tmp/check.log" && grep -q "ref-demo" "$tmp/check.log"; then
+if grep -q "bundle-demo" "$tmp/check.log" && grep -q "ref-demo" "$tmp/check.log" && grep -q "empty-demo" "$tmp/check.log"; then
   pass "bundle --check lists all components"
 else
   fail "bundle --check omitted components"
