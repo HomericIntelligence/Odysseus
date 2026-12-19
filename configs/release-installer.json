@@ -23,7 +23,7 @@
       "kind": "references",
       "assets": [],
       "containers": [
-        {"repository": "ghcr.io/homericintelligence/agamemnon", "tag": "{version}"}
+        {"repository": "ghcr.io/homericintelligence/agamemnon-server", "tag": "{version}"}
       ],
       "pypi_packages": [
         "HomericIntelligence-Agamemnon",
