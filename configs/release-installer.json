@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "name": "athena",
+      "display_name": "Athena",
+      "repo": "HomericIntelligence/Athena",
+      "kind": "bundle",
+      "assets": ["athena-plugin-*.tar.gz", "athena-plugin-*.spdx.json", "*.sha256"],
+      "npm_packages": ["@homericintelligence/athena-opencode"]
+    },
+    {
+      "name": "proteus",
+      "display_name": "Proteus",
+      "repo": "HomericIntelligence/Proteus",
+      "kind": "python",
+      "assets": ["*.whl", "*.tar.gz", "release-manifest.json", "SHA256SUMS", "*.spdx.json"]
+    },
+    {
+      "name": "agamemnon",
+      "display_name": "Agamemnon",
+      "repo": "HomericIntelligence/Agamemnon",
+      "kind": "references",
+      "assets": [],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/agamemnon", "tag": "{version}"}
+      ],
+      "pypi_packages": [
+        "HomericIntelligence-Agamemnon",
+        "HomericIntelligence-Agamemnon-Orchestration"
+      ]
+    },
+    {
+      "name": "nestor",
+      "display_name": "Nestor",
+      "repo": "HomericIntelligence/Nestor",
+      "kind": "references",
+      "assets": [],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/nestor-agent", "tag": "{version}"}
+      ]
+    },
+    {
+      "name": "achaeanfleet",
+      "display_name": "AchaeanFleet",
+      "repo": "HomericIntelligence/AchaeanFleet",
+      "kind": "references",
+      "assets": [],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/achaean-claude", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-codex", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-aider", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-goose", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-cline", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-opencode", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-codebuff", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-ampcode", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-worker", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-hello-world", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-hermes", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-nestor", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-agamemnon", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-charybdis", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-keystone", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-odyssey", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-scylla", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-argus-exporter", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-argus-jetstream-consumer", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-atlas", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-nats-loki-bridge", "tag": "{version}"},
+        {"repository": "ghcr.io/homericintelligence/achaean-relay-forwarder", "tag": "{version}"}
+      ]
+    },
+    {
+      "name": "argus",
+      "display_name": "Argus",
+      "repo": "HomericIntelligence/Argus",
+      "kind": "bundle",
+      "assets": ["argus-exporter-*.tar.gz", "*.sha256"],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/atlas", "tag": "{tag}"}
+      ]
+    },
+    {
+      "name": "hermes",
+      "display_name": "Hermes",
+      "repo": "HomericIntelligence/Hermes",
+      "kind": "python",
+      "assets": ["*.whl", "*.tar.gz", "release-manifest.json", "SHA256SUMS", "*.spdx.json"]
+    },
+    {
+      "name": "keystone",
+      "display_name": "Keystone",
+      "repo": "HomericIntelligence/Keystone",
+      "kind": "native",
+      "assets": [
+        "*.deb",
+        "*.rpm",
+        "*.tar.gz",
+        "*.zip",
+        "release-manifest.json",
+        "SHA256SUMS",
+        "*.spdx.json"
+      ]
+    },
+    {
+      "name": "myrmidons",
+      "display_name": "Myrmidons",
+      "repo": "HomericIntelligence/Myrmidons",
+      "kind": "bundle",
+      "assets": [
+        "myrmidons-dataset-*.tar.gz",
+        "release-manifest.json",
+        "SHA256SUMS",
+        "*.spdx.json"
+      ]
+    },
+    {
+      "name": "telemachy",
+      "display_name": "Telemachy",
+      "repo": "HomericIntelligence/Telemachy",
+      "kind": "python",
+      "assets": ["*.whl", "*.tar.gz", "release-manifest.json", "SHA256SUMS", "*.spdx.json"]
+    },
+    {
+      "name": "odyssey",
+      "display_name": "Odyssey",
+      "repo": "HomericIntelligence/Odyssey",
+      "kind": "bundle",
+      "assets": [
+        "*.mojopkg",
+        "*.conda",
+        "*.whl",
+        "*.tar.gz",
+        "checksums.txt",
+        "BUILD_MANIFEST.txt",
+        "*.spdx.json"
+      ],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/odyssey", "tag": "{tag}"}
+      ]
+    },
+    {
+      "name": "scylla",
+      "display_name": "Scylla",
+      "repo": "HomericIntelligence/Scylla",
+      "kind": "pypi",
+      "assets": [],
+      "download_pypi": true,
+      "pypi_packages": ["scylla"]
+    },
+    {
+      "name": "hephaestus",
+      "display_name": "Hephaestus",
+      "repo": "HomericIntelligence/Hephaestus",
+      "kind": "python",
+      "assets": ["*.whl", "*.tar.gz", "*.attestation"]
+    },
+    {
+      "name": "mnemosyne",
+      "display_name": "Mnemosyne",
+      "repo": "HomericIntelligence/Mnemosyne",
+      "kind": "bundle",
+      "assets": [
+        "mnemosyne-skills-*.tar.gz",
+        "release-manifest.json",
+        "SHA256SUMS",
+        "*.spdx.json"
+      ]
+    },
+    {
+      "name": "charybdis",
+      "display_name": "Charybdis",
+      "repo": "HomericIntelligence/Charybdis",
+      "kind": "bundle",
+      "assets": ["*.tar.gz", "*.sha256", "*.zip", "*.spdx.json"],
+      "containers": [
+        {"repository": "ghcr.io/homericintelligence/charybdis", "tag": "{tag}"}
+      ]
+    }
+  ]
+}

@@ -202,6 +202,7 @@ def assert_release_publish() -> None:
     assert str(publish["with"].get("publish")).lower() == "true"
     assert str(dry_run["with"].get("publish")).lower() == "false"
     expected_permissions = {
+        "actions": "read",
         "contents": "write",
         "packages": "write",
         "id-token": "write",
