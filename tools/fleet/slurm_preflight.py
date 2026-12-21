@@ -26,6 +26,7 @@ except ImportError:  # pragma: no cover - PyYAML ships via the pixi env
 
 SCHEMA = "hi/odysseus/slurm-preflight/v1"
 IDENTIFIER = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+NODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 DIGEST_IMAGE = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
 DEFAULT_MANIFESTS = Path(__file__).resolve().parents[2] / "provisioning" / "Myrmidons"
 DEFAULT_SSH_HOSTS = {"m1": "m1-1", "m2": "m2-1"}
@@ -40,6 +41,7 @@ PROBE_SCRIPT = r"""set -u
 partition="$1"
 need_cpus="$2"
 need_memory_mb="$3"
+node_list="${4:-}"
 printf 'hostname=%s\n' "$(hostname -f 2>/dev/null || hostname 2>/dev/null || echo unknown)"
 printf 'user=%s\n' "$(id -un 2>/dev/null || echo unknown)"
 printf 'uname_m=%s\n' "$(uname -m 2>/dev/null || echo unknown)"
@@ -50,10 +52,11 @@ printf 'srun_path=%s\n' "$(command -v srun 2>/dev/null || echo missing)"
 printf 'enroot_path=%s\n' "$(command -v enroot 2>/dev/null || echo missing)"
 printf 'partition_avail=%s\n' "$(sinfo -h -p "$partition" -o '%a' 2>/dev/null | head -n 1 || true)"
 printf 'partition_config=%s\n' "$(scontrol show partition "$partition" 2>/dev/null | tr '\n' ' ' | cut -c1-2000 || true)"
-printf 'nodes_total=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | wc -l | tr -d ' ')"
-printf 'nodes_eligible=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v c="$need_cpus" -v m="$need_memory_mb" '$2 !~ /^(down|drain|drng|draining|fail|fail\\*|maint|maint\\*|resv|pow_down|reboot)$/ && $3+0 >= c+0 && $4+0 >= m+0 { n++ } END { print n+0 }')"
+printf 'nodes_total=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) total++ } END { print total+0 }')"
+printf 'nodes_eligible=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v c="$need_cpus" -v m="$need_memory_mb" -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) { if ($2 !~ /^(down|drain|drng|draining|fail|fail\\*|maint|maint\\*|resv|pow_down|reboot)$/ && $3+0 >= c+0 && $4+0 >= m+0) eligible++ } } END { print eligible+0 }')"
+printf 'nodes_configured_missing=%s\n' "$(sinfo -h -N -p "$partition" -o '%N' 2>/dev/null | awk -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if ($1 in want) seen[$1]=1 } END { missing=0; for (name in want) if (!(name in seen)) missing++; print missing+0 }')"
 printf 'nodes_sample_begin\n'
-sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | head -n 5 || true
+sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) print }' | head -n 5 || true
 printf 'nodes_sample_end\n'
 printf 'assoc_begin\n'
 sacctmgr -nP show assoc where user="$(id -un)" format=Account,Partition,QOS 2>/dev/null | head -n 50 || true
@@ -115,6 +118,15 @@ def load_pool(manifests: Path, pool_name: str) -> dict[str, Any]:
             raise ValueError(f"{pool_name}: transport must be ssh-attach")
         if slurm.get("containerPlugin") != "pyxis":
             raise ValueError(f"{pool_name}: containerPlugin must be pyxis")
+        node_list_raw = slurm.get("nodeList")
+        node_list: list[str] = []
+        if node_list_raw is not None:
+            if not isinstance(node_list_raw, list) or not 1 <= len(node_list_raw) <= 64:
+                raise ValueError(f"{pool_name}: invalid Slurm nodeList")
+            for item in node_list_raw:
+                if not isinstance(item, str) or not NODE.match(item) or item in node_list:
+                    raise ValueError(f"{pool_name}: invalid Slurm nodeList")
+                node_list.append(item)
         for key, minimum in (("cpus", 1), ("memoryGiB", 1), ("gpus", 0)):
             value = allocation.get(key)
             if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
@@ -154,6 +166,7 @@ def load_pool(manifests: Path, pool_name: str) -> dict[str, Any]:
                 "gpus": allocation["gpus"],
             },
             "partition": partition,
+            "nodeList": node_list,
             "admissionEnabled": admission["enabled"],
             "image": image,
             "runtime": (
@@ -168,7 +181,15 @@ def load_pool(manifests: Path, pool_name: str) -> dict[str, Any]:
     raise ValueError(f"ExecutionPool not found: {pool_name}")
 
 
-def ssh_probe(host: str, partition: str, cpus: int, memory_mb: int, timeout: int) -> Probe:
+def ssh_probe(
+    host: str,
+    partition: str,
+    cpus: int,
+    memory_mb: int,
+    timeout: int,
+    *,
+    node_list: list[str] | None = None,
+) -> Probe:
     command = [
         "ssh",
         "-o",
@@ -188,6 +209,7 @@ def ssh_probe(host: str, partition: str, cpus: int, memory_mb: int, timeout: int
         partition,
         str(cpus),
         str(memory_mb),
+        ",".join(node_list or []),
     ]
     try:
         result = subprocess.run(
@@ -255,6 +277,7 @@ def parse_probe_output(output: str) -> Probe:
                 "partition_config",
                 "nodes_total",
                 "nodes_eligible",
+                "nodes_configured_missing",
             }:
                 fields[key] = bounded(value)
     return Probe(
@@ -328,6 +351,7 @@ def evaluate(
             "scheduler_tools",
             "partition_available",
             "node_allocation_fit",
+            *(["node_list_available"] if pool.get("nodeList") else []),
             "account_association",
             "pyxis_plugin",
             "enroot_present",
@@ -369,6 +393,16 @@ def evaluate(
             "pass" if eligible > 0 else "fail",
             f"nodes_total={total} nodes_eligible={eligible} required_cpus={pool['allocation']['cpus']} required_memory_mib={pool['allocation']['memoryGiB'] * 1024} sample={probe.nodes_sample[:2]}",
         )
+        if pool.get("nodeList"):
+            try:
+                missing = int(fields.get("nodes_configured_missing", "0"))
+            except ValueError:
+                missing = -1
+            add(
+                "node_list_available",
+                "pass" if missing == 0 else "fail",
+                f"configured_nodes={len(pool['nodeList'])} missing={missing}",
+            )
         add(
             "account_association",
             "pass" if association_matches(probe.associations, pool["partition"]) else "fail",
@@ -413,6 +447,7 @@ def evaluate(
             "purpose": pool["purpose"],
             "platform": pool.get("platform"),
             "partition": pool["partition"],
+            "nodeList": pool.get("nodeList", []),
             "allocation": pool["allocation"],
             "workers": pool["workers"],
             "conversationsPerWorker": pool["conversationsPerWorker"],
@@ -467,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
                 pool["allocation"]["cpus"],
                 pool["allocation"]["memoryGiB"] * 1024,
                 args.ssh_timeout,
+                node_list=pool["nodeList"],
             )
     except (OSError, ValueError) as error:
         print(f"error: {bounded(error)}", file=sys.stderr)

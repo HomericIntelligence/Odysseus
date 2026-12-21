@@ -6,8 +6,20 @@ import { parse } from "yaml";
 const MAX_MANIFESTS = 64;
 const MAX_MANIFEST_BYTES = 128 * 1024;
 const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const nodeName = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const id = (value) =>
   typeof value === "string" && identifier.test(value) ? value : undefined;
+const nodes = (value) => {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 64)
+    return undefined;
+  const result = [];
+  for (const item of value) {
+    if (typeof item !== "string" || !nodeName.test(item)) return undefined;
+    if (result.includes(item)) return undefined;
+    result.push(item);
+  }
+  return result;
+};
 const display = (value) =>
   typeof value === "string" &&
   value.length > 0 &&
@@ -188,12 +200,18 @@ function parsePool(document) {
         spec.slurm.containerPlugin !== "pyxis")
     )
       return undefined;
+    const nodeList =
+      spec.slurm.nodeList === undefined
+        ? undefined
+        : nodes(spec.slurm.nodeList);
+    if (spec.slurm.nodeList !== undefined && !nodeList) return undefined;
     slurm = {
       partition: spec.slurm.partition,
       transport: "ssh-attach",
       ...(spec.slurm.containerPlugin
         ? { containerPlugin: spec.slurm.containerPlugin }
         : {}),
+      ...(nodeList ? { nodeList } : {}),
     };
   } else if (spec.slurm !== undefined) return undefined;
   const exclusiveGroup = id(spec.exclusiveGroup);

@@ -330,6 +330,7 @@ test("configured fleet targets and observed multi-site capacity stay distinct", 
           partition: "cpuonly",
           transport: "ssh-attach",
           containerPlugin: "pyxis",
+          nodeList: ["fs-mbz-cpu-001", "fs-mbz-cpu-003"],
         },
       },
     ],
@@ -408,6 +409,9 @@ test("configured fleet targets and observed multi-site capacity stay distinct", 
   ).toBeVisible();
   await expect(page.getByText("main · ssh-attach · pyxis")).toBeVisible();
   await expect(page.getByText("cpuonly · ssh-attach · pyxis")).toBeVisible();
+  await expect(
+    page.getByText("fs-mbz-cpu-001, fs-mbz-cpu-003", { exact: true }),
+  ).toBeVisible();
   const observedPool = page.locator(".capacity-card", {
     hasText: "Observed pool",
   });
