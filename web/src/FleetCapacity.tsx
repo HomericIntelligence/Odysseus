@@ -148,6 +148,12 @@ function ConfiguredPools({
                         ? ` · ${pool.slurm.containerPlugin}`
                         : ""}
                     </dd>
+                    {pool.slurm.nodeList?.length ? (
+                      <>
+                        <dt>Slurm nodes</dt>
+                        <dd>{pool.slurm.nodeList.join(", ")}</dd>
+                      </>
+                    ) : null}
                   </>
                 )}
                 <dt>Admission</dt>

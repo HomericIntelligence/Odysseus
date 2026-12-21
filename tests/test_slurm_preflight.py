@@ -51,7 +51,15 @@ def pool_yaml(
     host: str = "m1",
     partition: str = "main",
     platform: str = "linux/amd64",
+    node_list: list[str] | None = None,
 ) -> str:
+    node_list_yaml = (
+        ""
+        if node_list is None
+        else "    nodeList: []\n"
+        if not node_list
+        else "    nodeList:\n" + "".join(f"      - {node}\n" for node in node_list)
+    )
     return f"""apiVersion: myrmidons/v1
 kind: ExecutionPool
 metadata:
@@ -87,7 +95,7 @@ spec:
     partition: {partition}
     transport: ssh-attach
     containerPlugin: pyxis
-  admission: {{enabled: {str(admission).lower()}}}
+{node_list_yaml}  admission: {{enabled: {str(admission).lower()}}}
   schedule:
     enabled: false
     timezone: America/Los_Angeles
@@ -111,6 +119,7 @@ class SlurmPreflightTests(unittest.TestCase):
         pool = slurm_preflight.load_pool(manifests, "m1-agents")
         self.assertEqual(pool["host"], "m1")
         self.assertEqual(pool["partition"], "main")
+        self.assertEqual(pool["nodeList"], [])
         self.assertEqual(pool["allocation"], {"cpus": 72, "memoryGiB": 288, "gpus": 0})
         self.assertTrue(pool["admissionEnabled"])
         self.assertEqual(pool["image"], IMAGE)
@@ -128,6 +137,33 @@ class SlurmPreflightTests(unittest.TestCase):
         gpu = self.fixture_manifests(pool_yaml().replace("gpus: 0", "gpus: 1"))
         with self.assertRaises(ValueError):
             slurm_preflight.load_pool(gpu, "m1-agents")
+
+    def test_node_list_restricts_preflight_and_rejects_invalid_entries(self) -> None:
+        node_list = ["fs-mbz-cpu-001", "fs-mbz-cpu-003"]
+        manifests = self.fixture_manifests(pool_yaml(node_list=node_list))
+        pool = slurm_preflight.load_pool(manifests, "m1-agents")
+        self.assertEqual(pool["nodeList"], node_list)
+        probe = slurm_preflight.parse_probe_output(
+            VALID_PROBE.replace("nodes_total=24", "nodes_total=2")
+            .replace("nodes_eligible=18", "nodes_eligible=2")
+            + "nodes_configured_missing=0\n"
+        )
+        report = slurm_preflight.evaluate(pool, probe, site="m1", ssh_host="m1-1")
+        self.assertTrue(report["preflightReady"])
+        checks = {item["id"]: item["status"] for item in report["checks"]}
+        self.assertEqual(checks["node_list_available"], "pass")
+        missing = slurm_preflight.parse_probe_output(
+            VALID_PROBE.replace("nodes_total=24", "nodes_total=2")
+            .replace("nodes_eligible=18", "nodes_eligible=2")
+            + "nodes_configured_missing=1\n"
+        )
+        report = slurm_preflight.evaluate(pool, missing, site="m1", ssh_host="m1-1")
+        self.assertFalse(report["preflightReady"])
+        self.assertIn("node_list_available", {item["id"] for item in report["blockers"]})
+        for invalid in ([], ["bad node"], ["node1", "node1"], ["node1"] * 65):
+            bad = self.fixture_manifests(pool_yaml(node_list=invalid))
+            with self.assertRaises(ValueError):
+                slurm_preflight.load_pool(bad, "m1-agents")
 
     def test_healthy_login_probe_passes_login_prerequisites_but_marks_attachment_unverified(self) -> None:
         manifests = self.fixture_manifests(pool_yaml())

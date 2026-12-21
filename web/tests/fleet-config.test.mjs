@@ -20,6 +20,7 @@ function poolYaml(
     image = null,
     admission = false,
     scheduleEnabled = false,
+    nodeList,
   } = {},
 ) {
   const profiles = Array.from(
@@ -69,7 +70,12 @@ ${
     partition: main
     transport: ssh-attach
     containerPlugin: pyxis
+${
+  nodeList
+    ? `    nodeList: [${nodeList.join(", ")}]
 `
+    : ""
+}`
       : ""
   }  admission: {enabled: ${admission}}
   schedule:
@@ -123,7 +129,10 @@ async function validFixture(t) {
       exclusiveGroup: "laptop-comparison",
     }),
     "pools/m1-agents.yaml": poolYaml("m1-agents"),
-    "pools/m2-agents.yaml": poolYaml("m2-agents", { host: "m2" }),
+    "pools/m2-agents.yaml": poolYaml("m2-agents", {
+      host: "m2",
+      nodeList: ["fs-mbz-cpu-001", "fs-mbz-cpu-003"],
+    }),
     "pools/m1-builds.yaml": poolYaml("m1-builds", {
       purpose: "builds",
       workers: 1,
@@ -193,6 +202,13 @@ test("configured ExecutionPools and execution Fleets project desired capacity wi
     transport: "ssh-attach",
     containerPlugin: "pyxis",
   });
+  const m2 = config.pools.find((pool) => pool.name === "m2-agents");
+  assert.deepEqual(m2.slurm, {
+    partition: "main",
+    transport: "ssh-attach",
+    containerPlugin: "pyxis",
+    nodeList: ["fs-mbz-cpu-001", "fs-mbz-cpu-003"],
+  });
   const builds = config.pools.find((pool) => pool.name === "m1-builds");
   assert.equal(builds.agentCapacity, 0);
   assert.equal(builds.purpose, "builds");
@@ -205,6 +221,28 @@ test("configured ExecutionPools and execution Fleets project desired capacity wi
     root,
   ])
     assert.equal(serialized.includes(secret), false, secret);
+});
+
+test("slurm nodeList rejects empty, duplicate, oversized and invalid entries", async (t) => {
+  const cases = [
+    ["bad node"],
+    ["fs-mbz-cpu-001", "fs-mbz-cpu-001"],
+    Array.from({ length: 65 }, (_, index) => `node-${index}`),
+  ];
+  for (const nodeList of cases) {
+    const root = await fixture(t, {
+      "pools/m1-agents.yaml": poolYaml("m1-agents", { nodeList }),
+    });
+    const config = await loadFleetConfiguration(root);
+    assert.equal(config.status, "unavailable");
+    assert.equal(config.reason, "invalid_manifest");
+  }
+  const root = await fixture(t, {
+    "pools/m1-agents.yaml": poolYaml("m1-agents", { nodeList: [] }),
+  });
+  const config = await loadFleetConfiguration(root);
+  assert.equal(config.status, "unavailable");
+  assert.equal(config.reason, "invalid_manifest");
 });
 
 test("invalid, oversized, duplicate or mismatched manifests fail closed without leaking paths", async (t) => {

@@ -30,6 +30,7 @@ export type CapacityPool = {
     partition?: string;
     transport?: string;
     containerPlugin?: string;
+    nodeList?: string[];
   };
 };
 
