@@ -24,11 +24,18 @@ grep -qE "^## \[[0-9]+\.[0-9]+\.[0-9]+\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELO
 grep -qE "^\[Unreleased\]: https://github.com/HomericIntelligence/Odysseus/compare/[0-9a-fv.]+\.\.\.HEAD$" CHANGELOG.md \
   && pass "CHANGELOG [Unreleased] footer is compare/...HEAD form" || fail "missing/!compare [Unreleased] footer"
 
-# 4. footer references NO phantom v-tags (zero tags exist in repo)
-if grep -qE "releases/tag/v[0-9]|compare/v[0-9]" CHANGELOG.md; then
-  fail "CHANGELOG references phantom v-tag URLs (no tags exist yet)"
+# 4. every v-tag URL in CHANGELOG is backed by a dated release section
+phantom=0
+for v in $(grep -oE '(releases/tag|compare)/v[0-9]+\.[0-9]+\.[0-9]+' CHANGELOG.md | sed -E 's|.*/v||' | sort -u); do
+  if ! grep -qE "^## \[${v}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+    echo "phantom CHANGELOG v-tag reference: v${v}"
+    phantom=1
+  fi
+done
+if [ "$phantom" -eq 0 ]; then
+  pass "CHANGELOG v-tag URLs are backed by dated sections"
 else
-  pass "no phantom v-tag URLs in CHANGELOG"
+  fail "CHANGELOG references a v-tag with no dated release section"
 fi
 
 # 5. consistency script pre-commit mode passes on current tree
@@ -58,6 +65,8 @@ VERSION=9.9.9 CHANGELOG_PATH="$tmp_changelog" GITHUB_OUTPUT="$tmp_out" \
   && pass "release notes do not absorb the link-ref footer" \
   || fail "footer bled into release notes"
 rm -f "$tmp_out" "$tmp_changelog"
+
+bash tests/release/installer.test.sh
 
 echo ""; echo "Results: ${pass_count}/${test_count} tests passed"
 [ "$pass_count" -eq "$test_count" ]

@@ -61,30 +61,67 @@ jobs:
     name: package-linux-x86
     if: github.ref_type != 'tag'
     permissions:
+      actions: read
       contents: write
       packages: write
       id-token: write
       attestations: write
-    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@93be140aabf43125aadd76dcf2d1433fa560db98
+    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@a8563d79e3f33f2fac4c5220d1061b94a3e50858
     with:
-      tooling_ref: 93be140aabf43125aadd76dcf2d1433fa560db98
+      tooling_ref: a8563d79e3f33f2fac4c5220d1061b94a3e50858
       config_path: .release/linux-x86.json
       publish: false
+
+  # Builds the top-level installer on tag pushes. The shared Proteus publish
+  # job downloads artifacts matching linux-x86-build-* from this workflow run,
+  # so the uploaded installer assets are included in the release and checksums.
+  build-installer:
+    name: build-installer
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build bundled release installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release/build_installer.py --version "${VERSION#v}" --output-dir dist
+          ls -l dist
+
+      - name: Upload installer release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: linux-x86-build-installer
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   # The tag publish path builds the image from the tagged commit, pushes the
   # linux/amd64 digest to GHCR, uploads the manifest/checksums/SBOM to a draft
   # release, verifies the assets, and publishes the release after readback.
   release-linux-x86:
     name: release-linux-x86
+    needs: build-installer
     if: github.ref_type == 'tag'
     permissions:
+      actions: read
       contents: write
       packages: write
       id-token: write
       attestations: write
-    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@93be140aabf43125aadd76dcf2d1433fa560db98
+    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@a8563d79e3f33f2fac4c5220d1061b94a3e50858
     with:
-      tooling_ref: 93be140aabf43125aadd76dcf2d1433fa560db98
+      tooling_ref: a8563d79e3f33f2fac4c5220d1061b94a3e50858
       config_path: .release/linux-x86.json
       publish: true
       tag: ${{ github.ref_name }}

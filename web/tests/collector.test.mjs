@@ -177,6 +177,47 @@ test("NATS observation collection supplies the authenticated message subject", a
   assert.equal(view.snapshot().coverageLosses, 0);
 });
 
+test("collector passes optional mTLS certificate and key to the TLS transport", async () => {
+  const view = new FleetView();
+  const calls = [];
+  const connection = await connectObservations({
+    view,
+    url: "tls://nats.example:4222",
+    caFile: "/private/ca.pem",
+    certFile: "/private/client.pem",
+    keyFile: "/private/client-key.pem",
+    connectImpl: async (options) => {
+      calls.push(options);
+      return {
+        subscribe() {},
+        async *status() {},
+        closed: async () => new Promise(() => {}),
+      };
+    },
+  });
+  assert.ok(connection);
+  assert.deepEqual(calls[0].tls, {
+    caFile: "/private/ca.pem",
+    certFile: "/private/client.pem",
+    keyFile: "/private/client-key.pem",
+  });
+  let connected = false;
+  assert.equal(
+    await connectObservations({
+      view,
+      url: "tls://nats.example:4222",
+      certFile: "/private/client.pem",
+      connectImpl: async () => {
+        connected = true;
+        throw new Error("must not connect");
+      },
+    }),
+    null,
+  );
+  assert.equal(connected, false);
+  assert.equal(view.snapshot().sources.keystone.status, "unavailable");
+});
+
 test("trusted NDJSON subjects and legacy observations share one collector", async () => {
   const view = new FleetView();
   const interactiveFrame = {

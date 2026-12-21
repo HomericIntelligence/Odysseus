@@ -254,6 +254,13 @@ agent identities, claims, workspaces and generations. Application-message
 observations connect an item to its reported component, agent, host and stage;
 assignment alone does not establish active execution.
 
+The optional `ODYSSEUS_MYRMIDONS_DIR` projection displays configured Myrmidons
+`Fleet` and `ExecutionPool` manifests separately from observed Agamemnon
+pools, workers, allocations and claimed sessions. Site cards cover laptop, M1,
+M2 and unassigned hosts; active issue agents remain a strict observed-activity
+count. Configured admission and schedule flags are policy display only: the
+projection never enables admission or submits, drains, or cancels allocations.
+
 ### Bounded observation restart history
 
 `FleetView` applies one metadata projection to live intake and validated history.
