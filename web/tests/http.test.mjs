@@ -1421,7 +1421,7 @@ test("main reads an explicitly registered output bundle with commands disabled",
   const bundle = {
     schema: "hi/fleet/session-output/v1",
     identity,
-    provider: { name: "codex", version: "0.153.4" },
+    provider: { name: "codex", version: "0.179.0" },
     capture: {
       profile: "completed_command_items",
       complete: false,

@@ -86,7 +86,7 @@ spec:
       authProfileRef: auth-ref-two
   runtime:
     program: codex
-    version: "0.153.4"
+    version: "0.179.0"
     nestedAgents: false
     authentication: independent-native-login
   container:

@@ -115,7 +115,7 @@ function validateBundle(bundle, expected) {
     !sameIdentity(bundle.identity, expected) ||
     !exact(bundle.provider, ["name", "version"]) ||
     bundle.provider.name !== "codex" ||
-    bundle.provider.version !== "0.153.4" ||
+    bundle.provider.version !== "0.179.0" ||
     !exact(bundle.capture, [
       "profile",
       "complete",

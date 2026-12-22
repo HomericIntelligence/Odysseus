@@ -196,7 +196,7 @@ remain in the selected panel's memory. Closing the panel removes them. They neve
 enter browser storage, dashboard snapshots, SSE or shared message telemetry.
 
 The first profile consumes `hi/fleet/session-output/v1` from Hephaestus. It retains
-only observed completed command items from Codex 0.153.4. It always reports
+only observed completed command items from the pinned Codex provider. It always reports
 `complete: false`: the provider does not prove complete output or distinguish an
 empty aggregate from unavailable output when it returns null. Collector truncation
 and omitted item counts remain visible. Provider completion and exit code are not

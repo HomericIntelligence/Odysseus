@@ -16,7 +16,7 @@ const retained = () => ({
   bundle: {
     schema: "hi/fleet/session-output/v1",
     identity: { ...scope, providerThreadId: "thread-one" },
-    provider: { name: "codex", version: "0.153.4" },
+    provider: { name: "codex", version: "0.179.0" },
     capture: {
       profile: "completed_command_items",
       complete: false,

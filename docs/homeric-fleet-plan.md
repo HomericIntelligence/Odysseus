@@ -36,7 +36,8 @@ and two with 24 conversations on each cluster. Each logical agent has its own
 identity, task claim, lease, workspace, permission policy, and conversation.
 Sharing a process does not combine task ownership.
 
-Codex is the first supported Fleet provider, pinned initially to **0.153.4**.
+Codex is the first supported Fleet provider, currently pinned to **0.179.0**
+(the initial integration and probes began on 0.153.4).
 Preserve Hephaestus's existing integrations and extension points for later
 providers. OMO is a design reference only, with no installation or dependency.
 Odyssey remains a standalone research repository that Fleet can work on.
@@ -283,7 +284,7 @@ consumer processing checkpoints are separate requirements.
 
 ### Five Codex runtimes
 
-Use worker-owned Codex 0.153.4 app-server communication for interactive and
+Use worker-owned Codex 0.179.0 app-server communication for interactive and
 automated Fleet execution. Preserve existing non-Fleet `exec` integration. Generate
 or validate protocol bindings against the pinned executable and test lifecycle,
 approval requests, input, interruption, cancellation, and restart/resume behavior.
