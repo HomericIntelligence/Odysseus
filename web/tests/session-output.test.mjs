@@ -67,7 +67,7 @@ function bundle(items = [item()]) {
   return {
     schema: "hi/fleet/session-output/v1",
     identity: { ...identity },
-    provider: { name: "codex", version: "0.153.4" },
+    provider: { name: "codex", version: "0.179.0" },
     capture: {
       profile: "completed_command_items",
       complete: false,
@@ -207,7 +207,7 @@ test("the genuine Hephaestus CLI export is accepted without rewriting its bytes"
     new URL("./fixtures/hephaestus-session-output.json", import.meta.url),
   );
   const receiptDigest =
-    "6fd9f383bff485f65bff1277707e6431a6474c6438c23a7901de5009f53ece85";
+    "64b47121d3ede887d1b1db07d6591758958697c358875d97eca05d376a916ca8";
   assert.equal(digest(bytes), receiptDigest);
   assert.equal(bytes.length, 923);
   const data = JSON.parse(bytes.toString("utf8"));

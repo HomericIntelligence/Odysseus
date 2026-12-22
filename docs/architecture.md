@@ -384,8 +384,8 @@ It fresh-reads the canonical session and distinguishes current from historical
 ownership. Unavailable state stays explicit. Output is independent of command
 enablement and excluded from shared snapshots, SSE, NATS and browser persistence.
 
-This first profile includes observed completed command items only. Codex 0.153.4
-supplies combined stdout/stderr with unknown provider truncation. Null output
+This first profile includes observed completed command items only. The pinned
+Codex provider supplies combined stdout/stderr with unknown provider truncation. Null output
 does not prove an empty stream. Bundles report `complete: false`, collector
 truncation and omission counts. They are execution evidence, not independent
 review or task completion. Live progress remains the existing metadata flow;

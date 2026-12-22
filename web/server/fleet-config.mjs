@@ -183,12 +183,12 @@ function parsePool(document) {
       spec.purpose !== "agents" ||
       !object(spec.runtime) ||
       spec.runtime.program !== "codex" ||
-      spec.runtime.version !== "0.153.4" ||
+      spec.runtime.version !== "0.179.0" ||
       spec.runtime.nestedAgents !== false ||
       spec.runtime.authentication !== "independent-native-login"
     )
       return undefined;
-    runtime = { program: "codex", version: "0.153.4" };
+    runtime = { program: "codex", version: "0.179.0" };
   } else if (spec.purpose === "agents") return undefined;
   let slurm;
   if (spec.backend === "slurm") {
