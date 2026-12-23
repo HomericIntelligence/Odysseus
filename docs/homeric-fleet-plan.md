@@ -1,6 +1,6 @@
 # Homeric Fleet implementation plan
 
-Updated: 2026-09-20. Status: implementation plan; real-worker acceptance has not run.
+Updated: 2026-12-23. Status: container-target 108-agent acceptance qualified; native macOS laptop and scheduled operation remain unqualified.
 
 This plan integrates the laptop/SSH/Slurm operational requirements with the
 [Odysseus architecture](architecture.md) and the subsequently approved Fleet
@@ -12,6 +12,20 @@ The initial [web application](../web/README.md) now implements ownership views,
 observed message flow, scoped session controls, and private approval/question
 forms. It is one integration slice;
 the acceptance target and remaining phases below still apply.
+
+The 2026-12-23 combined acceptance run qualified the `homeric-fleet-container`
+target: 48 M1 + 48 M2 + 12 laptop logical agents across five Codex 0.179.0
+runtimes, with 108/108 primary work outcomes completed, 108/108 required
+implementation/review/build-test artifacts retained, and a recorded all-108
+concurrent active window of 24.23 seconds (maximum active 108). The M1/M2 Pyxis
+workers and the laptop container loaded the pinned worker-pyxis image config
+digests. Myrmidons pool admission is enabled for the selected container-target
+pools; `homeric-fleet-native`, the native macOS laptop profile, and all schedules
+remain disabled. During the 108-way pass the provider returned HTTP 503/429
+rate-limit responses; 54 of 55 affected verification turns recovered through
+retry-after handling, and one verification turn was intentionally interrupted
+after primary work completion to confirm the interrupt fence and reconciliation
+state.
 
 The research bootstrap also provides an opt-in confirmed-intake import and
 known-task status view. Nestor owns the work issue; Agamemnon owns the durable
@@ -600,6 +614,14 @@ unavailable measurements as unavailable. Charybdis injects faults through Agamem
 supported chaos interfaces. Only outputs from actual runs support performance or
 recovery claims, under [ADR-014](adr/014-runnable-evidence-for-metric-claims.md).
 
+The 2026-12-23 combined acceptance record measured 108 maximum concurrent active
+sessions, a 24.23-second all-108 active window, 226 recorded provider turns,
+108/108 completed primary work outcomes, and 108/108 complete role artifacts.
+It also recorded provider rate-limit delays and retries: 55 verification turns
+recorded provider errors, and 54 recovered to completed. One verification turn
+was intentionally interrupted for recovery qualification. Queued and idle
+conversations were excluded from occupancy.
+
 ## 9. Implementation sequence and release gates
 
 Work in each component's own isolated repository and PR process. Deliver compatible
@@ -713,9 +735,11 @@ the later user decisions:
 | Implicit compute loopback reachability | Prove authenticated allocation attachment before depending on it |
 | Deferred Telemachy integration | Complete the Nestor → Telemachy → Agamemnon path in the integrated vertical slices |
 
-No Fleet workloads, cluster performance runs, or combined acceptance results are
-claimed by this plan. Implementation work already started in isolated component
-worktrees remains subject to these gates.
+The 2026-12-23 combined acceptance run now supplies the container-target
+108-agent result recorded above. Native macOS laptop qualification, scheduled
+operation, and production build-pool performance work remain subject to these
+gates. Implementation work in isolated component worktrees remains subject to
+its own review and CI gates.
 
 Local validation now includes actual pinned-provider configuration/process probes,
 real private JetStream/gateway transport, and a composite attachment/worker test

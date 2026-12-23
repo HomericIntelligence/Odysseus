@@ -4,6 +4,17 @@ Use this read-only check before qualifying a Fleet `ExecutionPool` on M1 or M2.
 It does not submit a Slurm allocation, change a controller record, start a
 worker, or replace the separate compute-node attachment and isolation canaries.
 
+## Current qualification status
+
+As of 2026-12-23, the M1 and M2 `m1-agents`/`m2-agents` pools and the
+`laptop-container` pool are qualified for the `homeric-fleet-container` target.
+The qualification recorded 108 concurrently active sessions across 48 M1, 48 M2,
+and 12 laptop agents, 108/108 complete role artifacts, and 108/108 completed
+primary work outcomes. Re-run this preflight after any node, image, account, or
+manifest change. `homeric-fleet-native` remains disabled because the native
+macOS laptop profile is not qualified. Admission in the source manifest does not
+replace the preflight or its separate attachment and isolation canaries.
+
 1. Authenticate the operator SSH/Teleport session for the cluster. The probe
    uses the existing `m1-1` and `m2-1` SSH aliases (or an explicit `--host`)
    with `BatchMode=yes`, so an expired certificate fails without prompting.
