@@ -44,8 +44,8 @@ spec:
   ${exclusiveGroup ? `exclusiveGroup: ${exclusiveGroup}` : ""}
   workers: ${workers}
   conversationsPerWorker: ${conversations}
-  allocation: {cpus: 24, memoryGiB: 56, gpus: 0}
-  overhead: {cpus: 0, memoryGiB: 8}
+  allocation: {cpus: 26, memoryGiB: 58, gpus: 0}
+  overhead: {cpus: 2, memoryGiB: 10}
   workload: {cpus: 24, memoryGiB: 48}
   workerProfiles:
 ${profiles}

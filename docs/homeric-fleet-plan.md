@@ -321,8 +321,8 @@ M1 and M2 identify Linux Slurm clusters, not Apple processor models.
 | Target | Runtime count × conversations | Allocation per runtime/job | Reserved supervision | Usable workload budget |
 |---|---:|---|---|---|
 | Laptop | 1 × 12 | Compare native macOS with an 8-vCPU / 12-GiB Linux VM | Measure runtime and host headroom | Validate locally |
-| M1 agent pool | 2 × 24 | 24 CPUs / 56 GiB; zero GPUs | 0 CPUs / 8 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
-| M2 agent pool | 2 × 24 | 24 CPUs / 56 GiB; zero GPUs | 0 CPUs / 8 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
+| M1 agent pool | 2 × 24 | 26 CPUs / 58 GiB; zero GPUs | 2 CPUs / 10 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
+| M2 agent pool | 2 × 24 | 26 CPUs / 58 GiB; zero GPUs | 2 CPUs / 10 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
 | M1 laptop-tool pool | Separate build capacity | 18 CPUs / 72 GiB; zero GPUs | 2 CPUs / 8 GiB | 16 CPUs / 64 GiB |
 | M2 laptop-tool pool | Separate build capacity | 18 CPUs / 72 GiB; zero GPUs | 2 CPUs / 8 GiB | 16 CPUs / 64 GiB |
 
@@ -331,11 +331,12 @@ agents to combined acceptance. The 96 cluster agent slots remain available when
 laptop tools are offloaded. On M1, use admitted CPU capacity on large nodes with
 zero GPU requests; do not assume its small `cpuonly` partition fits these budgets.
 
-Cluster conversations are budgeted at **1 CPU core and 2 GiB each** so a single
-node can launch one agent per CPU core: up to 96 agents on a 96-CPU M1 `main`
-node and up to 128 agents on a 128-CPU M2 `main` node. The 48-slot per-cluster
-targets fit on one node per cluster (two 24-conversation workers request 48 CPUs
-/ 112 GiB total). Do not allocate one node per agent or reserve 108 nodes. When
+Cluster conversations are budgeted at **1 CPU core and 2 GiB each**, plus a
+2 CPU / 10 GiB supervisor and gateway reserve per worker, so a single node can
+launch one agent per CPU core: up to 96 agents on a 96-CPU M1 `main` node and up
+to 128 agents on a 128-CPU M2 `main` node at this ratio. The 48-slot per-cluster
+targets fit on one node per cluster (two 24-conversation workers request 52 CPUs
+/ 116 GiB total). Do not allocate one node per agent or reserve 108 nodes. When
 a pool uses multiple nodes, split those nodes equally across its workers and keep
 each worker request sized to its conversations so Slurm can pack workers onto
 shared nodes.
