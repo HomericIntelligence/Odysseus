@@ -254,6 +254,15 @@ agent identities, claims, workspaces and generations. Application-message
 observations connect an item to its reported component, agent, host and stage;
 assignment alone does not establish active execution.
 
+As of 2026-12-23, the `homeric-fleet-container` target is qualified by the
+recorded 108-agent acceptance run: 48 M1, 48 M2, and 12 laptop sessions with
+108 concurrently active sessions for 24.23 seconds, 108/108 completed primary
+work outcomes, and 108/108 complete role artifacts. Myrmidons enables admission
+for the selected container-target pools. The native macOS `laptop-native`
+profile and `homeric-fleet-native` target remain disabled. Configured admission
+flags still define policy only; the projection continues to display configured
+and observed state separately.
+
 The optional `ODYSSEUS_MYRMIDONS_DIR` projection displays configured Myrmidons
 `Fleet` and `ExecutionPool` manifests separately from observed Agamemnon
 pools, workers, allocations and claimed sessions. Site cards cover laptop, M1,
