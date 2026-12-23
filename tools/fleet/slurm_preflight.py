@@ -55,6 +55,7 @@ printf 'partition_config=%s\n' "$(scontrol show partition "$partition" 2>/dev/nu
 printf 'nodes_total=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) total++ } END { print total+0 }')"
 printf 'nodes_eligible=%s\n' "$(sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v c="$need_cpus" -v m="$need_memory_mb" -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) { if ($2 !~ /^(down|drain|drng|draining|fail|fail\\*|maint|maint\\*|resv|pow_down|reboot)$/ && $3+0 >= c+0 && $4+0 >= m+0) eligible++ } } END { print eligible+0 }')"
 printf 'nodes_configured_missing=%s\n' "$(sinfo -h -N -p "$partition" -o '%N' 2>/dev/null | awk -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if ($1 in want) seen[$1]=1 } END { missing=0; for (name in want) if (!(name in seen)) missing++; print missing+0 }')"
+sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) { if ($2 !~ /^(down|drain|drng|draining|fail|fail\\*|maint|maint\\*|resv|pow_down|reboot)$/) { c=$3+0; m=$4+0; if (c>0) { if (minc==0 || c<minc) minc=c; if (c>maxc) maxc=c } if (m>0) { if (minm==0 || m<minm) minm=m; if (m>maxm) maxm=m } } } } END { printf "nodes_min_cpus=%d\nnodes_max_cpus=%d\nnodes_min_memory_mb=%d\nnodes_max_memory_mb=%d\n", minc, maxc, minm, maxm }'
 printf 'nodes_sample_begin\n'
 sinfo -h -N -p "$partition" -o '%N|%t|%c|%m|%G' 2>/dev/null | awk -F'|' -v wanted="$node_list" 'BEGIN { n=split(wanted, w, ","); if (wanted=="") n=0; for (i=1;i<=n;i++) if (w[i]!="") want[w[i]]=1 } { if (n==0 || ($1 in want)) print }' | head -n 5 || true
 printf 'nodes_sample_end\n'
@@ -133,6 +134,18 @@ def load_pool(manifests: Path, pool_name: str) -> dict[str, Any]:
                 raise ValueError(f"{pool_name}: invalid allocation.{key}")
         if allocation["gpus"] != 0:
             raise ValueError(f"{pool_name}: Fleet Slurm pools require zero GPUs")
+        overhead = spec.get("overhead")
+        workload = spec.get("workload")
+        if not isinstance(overhead, dict) or not isinstance(workload, dict):
+            raise ValueError(f"{pool_name}: missing overhead or workload configuration")
+        for section, label in ((overhead, "overhead"), (workload, "workload")):
+            for key in ("cpus", "memoryGiB"):
+                value = section.get(key)
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise ValueError(f"{pool_name}: invalid {label}.{key}")
+        for key in ("cpus", "memoryGiB"):
+            if overhead[key] + workload[key] > allocation[key]:
+                raise ValueError(f"{pool_name}: {key} overhead + workload exceeds allocation")
         container = spec.get("container")
         image = container.get("image") if isinstance(container, dict) else None
         if image is not None and (
@@ -165,6 +178,8 @@ def load_pool(manifests: Path, pool_name: str) -> dict[str, Any]:
                 "memoryGiB": allocation["memoryGiB"],
                 "gpus": allocation["gpus"],
             },
+            "overhead": {"cpus": overhead["cpus"], "memoryGiB": overhead["memoryGiB"]},
+            "workload": {"cpus": workload["cpus"], "memoryGiB": workload["memoryGiB"]},
             "partition": partition,
             "nodeList": node_list,
             "admissionEnabled": admission["enabled"],
@@ -278,6 +293,10 @@ def parse_probe_output(output: str) -> Probe:
                 "nodes_total",
                 "nodes_eligible",
                 "nodes_configured_missing",
+                "nodes_min_cpus",
+                "nodes_max_cpus",
+                "nodes_min_memory_mb",
+                "nodes_max_memory_mb",
             }:
                 fields[key] = bounded(value)
     return Probe(
@@ -301,6 +320,55 @@ def association_matches(lines: list[str], partition: str) -> bool:
         if partition in partitions:
             return True
     return False
+
+
+def split_nodes_evenly(nodes: list[str], workers: int) -> list[list[str]]:
+    """Partition configured nodes into contiguous shares; extra nodes go to earlier workers."""
+    if workers < 1:
+        raise ValueError("workers must be positive")
+    base, extra = divmod(len(nodes), workers)
+    shares: list[list[str]] = []
+    start = 0
+    for index in range(workers):
+        size = base + (1 if index < extra else 0)
+        shares.append(nodes[start : start + size])
+        start += size
+    return shares
+
+
+def node_packing(pool: dict[str, Any], fields: dict[str, str]) -> dict[str, Any] | None:
+    """Compute per-node agent capacity and worker packing from probed node minimums."""
+    if pool["purpose"] != "agents":
+        return None
+    try:
+        min_cpus = int(fields.get("nodes_min_cpus", "0"))
+        min_memory_mb = int(fields.get("nodes_min_memory_mb", "0"))
+    except ValueError:
+        min_cpus = min_memory_mb = 0
+    conversations = pool["conversationsPerWorker"]
+    workload = pool["workload"]
+    allocation = pool["allocation"]
+    max_agents = 0
+    if min_cpus > 0 and min_memory_mb > 0 and workload["cpus"] > 0 and workload["memoryGiB"] > 0:
+        max_agents = min(
+            (min_cpus * conversations) // workload["cpus"],
+            (min_memory_mb * conversations) // (workload["memoryGiB"] * 1024),
+        )
+    workers_per_node = 0
+    if min_cpus > 0 and min_memory_mb > 0:
+        workers_per_node = min(
+            min_cpus // allocation["cpus"],
+            min_memory_mb // (allocation["memoryGiB"] * 1024),
+        )
+    workers = pool["workers"]
+    nodes_for_workers = ((workers + workers_per_node - 1) // workers_per_node) if workers_per_node > 0 else None
+    return {
+        "nodeMinCpus": min_cpus,
+        "nodeMinMemoryMiB": min_memory_mb,
+        "maxAgentsPerNode": max_agents,
+        "workersPerNode": workers_per_node,
+        "nodesForClusterTarget": nodes_for_workers,
+    }
 
 
 def evaluate(
@@ -339,6 +407,18 @@ def evaluate(
         "pass" if pool.get("platform") in PLATFORM_BY_MACHINE.values() else "fail",
         f"configured {pool.get('platform') or 'unknown'}",
     )
+    if pool["purpose"] == "agents":
+        conversations = pool["conversationsPerWorker"]
+        workload = pool["workload"]
+        budget_ok = workload["cpus"] >= conversations and workload["memoryGiB"] >= 2 * conversations
+        add(
+            "manifest_agent_budget",
+            "pass" if budget_ok else "fail",
+            f"workload={workload['cpus']} CPU / {workload['memoryGiB']} GiB for "
+            f"{conversations} conversation(s); require at least 1 CPU and 2 GiB per conversation",
+        )
+    else:
+        add("manifest_agent_budget", "pass", "build pool has no agent conversations")
 
     if not probe.reachable:
         add(
@@ -351,6 +431,7 @@ def evaluate(
             "scheduler_tools",
             "partition_available",
             "node_allocation_fit",
+            "node_packing_capacity",
             *(["node_list_available"] if pool.get("nodeList") else []),
             "account_association",
             "pyxis_plugin",
@@ -393,6 +474,24 @@ def evaluate(
             "pass" if eligible > 0 else "fail",
             f"nodes_total={total} nodes_eligible={eligible} required_cpus={pool['allocation']['cpus']} required_memory_mib={pool['allocation']['memoryGiB'] * 1024} sample={probe.nodes_sample[:2]}",
         )
+        packing = node_packing(pool, fields)
+        if packing is None:
+            add("node_packing_capacity", "pass", "build pool has no agent conversations")
+        else:
+            conversations = pool["conversationsPerWorker"]
+            jobs_ok = (
+                packing["maxAgentsPerNode"] >= conversations
+                and packing["workersPerNode"] >= 1
+                and packing["nodesForClusterTarget"] is not None
+            )
+            add(
+                "node_packing_capacity",
+                "pass" if jobs_ok else "fail",
+                f"node_min_cpus={packing['nodeMinCpus']} node_min_memory_mib={packing['nodeMinMemoryMiB']} "
+                f"max_agents_per_node={packing['maxAgentsPerNode']} worker_conversations={conversations} "
+                f"workers_per_node={packing['workersPerNode']} cluster_conversations={pool['workers'] * conversations} "
+                f"nodes_for_cluster_target={packing['nodesForClusterTarget'] if packing['nodesForClusterTarget'] is not None else 'unknown'}",
+            )
         if pool.get("nodeList"):
             try:
                 missing = int(fields.get("nodes_configured_missing", "0"))
@@ -432,7 +531,8 @@ def evaluate(
         "requested_worker_capacity",
         "pass",
         f"manifest requests {pool['workers']} worker(s) x {pool['conversationsPerWorker']} conversation(s); "
-        f"{pool['allocation']['cpus']} CPU / {pool['allocation']['memoryGiB']} GiB per worker",
+        f"{pool['allocation']['cpus']} CPU / {pool['allocation']['memoryGiB']} GiB per worker; "
+        f"workload={pool['workload']['cpus']} CPU / {pool['workload']['memoryGiB']} GiB",
     )
     blockers = [check for check in checks if check["status"] == "fail"]
     unverified = [check for check in checks if check["status"] == "unverified"]
@@ -449,6 +549,8 @@ def evaluate(
             "partition": pool["partition"],
             "nodeList": pool.get("nodeList", []),
             "allocation": pool["allocation"],
+            "overhead": pool["overhead"],
+            "workload": pool["workload"],
             "workers": pool["workers"],
             "conversationsPerWorker": pool["conversationsPerWorker"],
             "admissionEnabled": pool["admissionEnabled"],
@@ -463,6 +565,22 @@ def evaluate(
             "associations": probe.associations,
             "srunHelp": probe.srun_help,
         },
+        "placement": (
+            {
+                "workers": pool["workers"],
+                "conversationsPerWorker": pool["conversationsPerWorker"],
+                "clusterConversations": pool["workers"] * pool["conversationsPerWorker"],
+                "allocationPerWorker": pool["allocation"],
+                "workloadPerWorker": pool["workload"],
+                "overheadPerWorker": pool["overhead"],
+                "workerNodeShares": split_nodes_evenly(pool["nodeList"], pool["workers"])
+                if pool.get("nodeList")
+                else None,
+                **(node_packing(pool, probe.fields) if probe.reachable else {}),
+            }
+            if pool["purpose"] == "agents"
+            else None
+        ),
         "checks": checks,
         "blockers": blockers,
         "unverified": unverified,

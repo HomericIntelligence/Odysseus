@@ -31,6 +31,10 @@ partition_avail=up
 partition_config=PartitionName=main Default=YES State=UP TotalCPUs=128
 nodes_total=24
 nodes_eligible=18
+nodes_min_cpus=128
+nodes_max_cpus=128
+nodes_min_memory_mb=1048576
+nodes_max_memory_mb=1048576
 nodes_sample_begin
 node001|idle|128|1024G|gpu:4
 nodes_sample_end
@@ -72,9 +76,9 @@ spec:
   platform: {platform}
   workers: 2
   conversationsPerWorker: 24
-  allocation: {{cpus: 72, memoryGiB: 288, gpus: 0}}
-  overhead: {{cpus: 8, memoryGiB: 32}}
-  workload: {{cpus: 64, memoryGiB: 256}}
+  allocation: {{cpus: 24, memoryGiB: 56, gpus: 0}}
+  overhead: {{cpus: 0, memoryGiB: 8}}
+  workload: {{cpus: 24, memoryGiB: 48}}
   workerProfiles:
     - workerId: m1-agents-01
       privateHomeRef: home-ref
@@ -120,7 +124,9 @@ class SlurmPreflightTests(unittest.TestCase):
         self.assertEqual(pool["host"], "m1")
         self.assertEqual(pool["partition"], "main")
         self.assertEqual(pool["nodeList"], [])
-        self.assertEqual(pool["allocation"], {"cpus": 72, "memoryGiB": 288, "gpus": 0})
+        self.assertEqual(pool["allocation"], {"cpus": 24, "memoryGiB": 56, "gpus": 0})
+        self.assertEqual(pool["overhead"], {"cpus": 0, "memoryGiB": 8})
+        self.assertEqual(pool["workload"], {"cpus": 24, "memoryGiB": 48})
         self.assertTrue(pool["admissionEnabled"])
         self.assertEqual(pool["image"], IMAGE)
         serialized = json.dumps(pool)
@@ -152,6 +158,7 @@ class SlurmPreflightTests(unittest.TestCase):
         self.assertTrue(report["preflightReady"])
         checks = {item["id"]: item["status"] for item in report["checks"]}
         self.assertEqual(checks["node_list_available"], "pass")
+        self.assertEqual(report["placement"]["workerNodeShares"], [["fs-mbz-cpu-001"], ["fs-mbz-cpu-003"]])
         missing = slurm_preflight.parse_probe_output(
             VALID_PROBE.replace("nodes_total=24", "nodes_total=2")
             .replace("nodes_eligible=18", "nodes_eligible=2")
@@ -164,6 +171,52 @@ class SlurmPreflightTests(unittest.TestCase):
             bad = self.fixture_manifests(pool_yaml(node_list=invalid))
             with self.assertRaises(ValueError):
                 slurm_preflight.load_pool(bad, "m1-agents")
+
+    def test_slurm_agent_budget_requires_one_cpu_and_two_gib_per_conversation(self) -> None:
+        for field, value in (("cpus", 23), ("memoryGiB", 47)):
+            with self.subTest(field=field):
+                contents = pool_yaml().replace(
+                    {"cpus": "workload: {cpus: 24,", "memoryGiB": "memoryGiB: 48}"}[field],
+                    {"cpus": "workload: {cpus: 23,", "memoryGiB": "memoryGiB: 47}"}[field],
+                )
+                manifests = self.fixture_manifests(contents)
+                pool = slurm_preflight.load_pool(manifests, "m1-agents")
+                report = slurm_preflight.evaluate(
+                    pool,
+                    slurm_preflight.parse_probe_output(VALID_PROBE),
+                    site="m1",
+                    ssh_host="m1-1",
+                )
+                self.assertFalse(report["preflightReady"])
+                self.assertIn("manifest_agent_budget", {item["id"] for item in report["blockers"]})
+
+    def test_node_packing_reports_single_node_cluster_capacity_for_m1_and_m2(self) -> None:
+        manifests = self.fixture_manifests(pool_yaml())
+        pool = slurm_preflight.load_pool(manifests, "m1-agents")
+        for site, cpus, memory_mb, expected_agents in (
+            ("m1", 96, 1860000, 96),
+            ("m2", 128, 1612647, 128),
+        ):
+            with self.subTest(site=site):
+                probe = slurm_preflight.parse_probe_output(
+                    VALID_PROBE.replace("nodes_min_cpus=128", f"nodes_min_cpus={cpus}")
+                    .replace("nodes_max_cpus=128", f"nodes_max_cpus={cpus}")
+                    .replace("nodes_min_memory_mb=1048576", f"nodes_min_memory_mb={memory_mb}")
+                    .replace("nodes_max_memory_mb=1048576", f"nodes_max_memory_mb={memory_mb}")
+                )
+                report = slurm_preflight.evaluate(pool, probe, site=site, ssh_host=f"{site}-1")
+                placement = report["placement"]
+                self.assertEqual(placement["maxAgentsPerNode"], expected_agents)
+                self.assertEqual(placement["nodesForClusterTarget"], 1)
+                checks = {item["id"]: item["status"] for item in report["checks"]}
+                self.assertEqual(checks["node_packing_capacity"], "pass")
+
+    def test_split_nodes_evenly_partitions_remainder_to_earlier_workers(self) -> None:
+        self.assertEqual(
+            slurm_preflight.split_nodes_evenly(["a", "b", "c", "d", "e"], 2),
+            [["a", "b", "c"], ["d", "e"]],
+        )
+        self.assertEqual(slurm_preflight.split_nodes_evenly(["a", "b"], 2), [["a"], ["b"]])
 
     def test_healthy_login_probe_passes_login_prerequisites_but_marks_attachment_unverified(self) -> None:
         manifests = self.fixture_manifests(pool_yaml())
