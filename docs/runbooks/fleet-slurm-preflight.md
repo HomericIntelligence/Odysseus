@@ -29,11 +29,18 @@ worker, or replace the separate compute-node attachment and isolation canaries.
    platform, and manifest admission/image policy. When the pool sets
    `spec.slurm.nodeList`, the node counts and `node_list_available` check are
    restricted to those exact nodes; missing listed nodes fail the preflight.
-   The login-node `srun` help check cannot prove Pyxis availability on every
-   compute node, so no cluster software installation is needed or assumed: keep
-   `nodeList` limited to existing Pyxis-capable nodes. A non-zero exit means at
-   least one check failed. Exit code 2 means the manifest or arguments were
-   invalid.
+   The probe also enforces the Slurm agent budget of at least 1 CPU and 2 GiB per
+   conversation (`manifest_agent_budget`) and reports per-node packing
+   (`node_packing_capacity` and the `placement` object): minimum node CPU/memory,
+   maximum agents per node at that ratio (for example 96 on a 96-CPU M1 node and
+   128 on a 128-CPU M2 node), workers per node, and how many nodes the cluster
+   target needs. When `spec.slurm.nodeList` is set, `placement.workerNodeShares`
+   splits the configured nodes into disjoint equal shares for the workers; extra
+   nodes go to earlier workers when the count is not divisible. The login-node
+   `srun` help check cannot prove Pyxis availability on every compute node, so no
+   cluster software installation is needed or assumed: keep `nodeList` limited to
+   existing Pyxis-capable nodes. A non-zero exit means at least one check failed.
+   Exit code 2 means the manifest or arguments were invalid.
 5. Do not treat a passing login-node preflight as worker qualification. The
    report marks `compute_node_attachment` as unverified; compute-node
    reachability, allocation-local gateway attachment, image isolation, provider

@@ -104,6 +104,13 @@ function parsePool(document) {
   )
     return undefined;
   if (
+    spec.backend === "slurm" &&
+    spec.purpose === "agents" &&
+    (workload.cpus < conversationsPerWorker ||
+      workload.memoryGiB < 2 * conversationsPerWorker)
+  )
+    return undefined;
+  if (
     !Array.isArray(spec.workerProfiles) ||
     spec.workerProfiles.length !== workers
   )

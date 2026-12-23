@@ -44,9 +44,9 @@ spec:
   ${exclusiveGroup ? `exclusiveGroup: ${exclusiveGroup}` : ""}
   workers: ${workers}
   conversationsPerWorker: ${conversations}
-  allocation: {cpus: 72, memoryGiB: 288, gpus: 0}
-  overhead: {cpus: 8, memoryGiB: 32}
-  workload: {cpus: 64, memoryGiB: 256}
+  allocation: {cpus: 24, memoryGiB: 56, gpus: 0}
+  overhead: {cpus: 0, memoryGiB: 8}
+  workload: {cpus: 24, memoryGiB: 48}
   workerProfiles:
 ${profiles}
 ${
@@ -221,6 +221,23 @@ test("configured ExecutionPools and execution Fleets project desired capacity wi
     root,
   ])
     assert.equal(serialized.includes(secret), false, secret);
+});
+
+test("slurm agent pools require one CPU and two GiB per conversation", async (t) => {
+  for (const [from, to] of [
+    ["workload: {cpus: 24,", "workload: {cpus: 23,"],
+    [
+      "workload: {cpus: 24, memoryGiB: 48}",
+      "workload: {cpus: 24, memoryGiB: 47}",
+    ],
+  ]) {
+    const root = await fixture(t, {
+      "pools/m1-agents.yaml": poolYaml("m1-agents").replace(from, to),
+    });
+    const config = await loadFleetConfiguration(root);
+    assert.equal(config.status, "unavailable");
+    assert.equal(config.reason, "invalid_manifest");
+  }
 });
 
 test("slurm nodeList rejects empty, duplicate, oversized and invalid entries", async (t) => {

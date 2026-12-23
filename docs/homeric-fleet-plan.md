@@ -321,8 +321,8 @@ M1 and M2 identify Linux Slurm clusters, not Apple processor models.
 | Target | Runtime count × conversations | Allocation per runtime/job | Reserved supervision | Usable workload budget |
 |---|---:|---|---|---|
 | Laptop | 1 × 12 | Compare native macOS with an 8-vCPU / 12-GiB Linux VM | Measure runtime and host headroom | Validate locally |
-| M1 agent pool | 2 × 24 | 72 CPUs / 288 GiB; zero GPUs | 8 CPUs / 32 GiB | 64 CPUs / 256 GiB per runtime |
-| M2 agent pool | 2 × 24 | 72 CPUs / 288 GiB; zero GPUs | 8 CPUs / 32 GiB | 64 CPUs / 256 GiB per runtime |
+| M1 agent pool | 2 × 24 | 24 CPUs / 56 GiB; zero GPUs | 0 CPUs / 8 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
+| M2 agent pool | 2 × 24 | 24 CPUs / 56 GiB; zero GPUs | 0 CPUs / 8 GiB | 24 CPUs / 48 GiB per runtime (1 CPU / 2 GiB per conversation) |
 | M1 laptop-tool pool | Separate build capacity | 18 CPUs / 72 GiB; zero GPUs | 2 CPUs / 8 GiB | 16 CPUs / 64 GiB |
 | M2 laptop-tool pool | Separate build capacity | 18 CPUs / 72 GiB; zero GPUs | 2 CPUs / 8 GiB | 16 CPUs / 64 GiB |
 
@@ -330,6 +330,15 @@ Native and VM laptop runs are comparison alternatives; only one contributes 12
 agents to combined acceptance. The 96 cluster agent slots remain available when
 laptop tools are offloaded. On M1, use admitted CPU capacity on large nodes with
 zero GPU requests; do not assume its small `cpuonly` partition fits these budgets.
+
+Cluster conversations are budgeted at **1 CPU core and 2 GiB each** so a single
+node can launch one agent per CPU core: up to 96 agents on a 96-CPU M1 `main`
+node and up to 128 agents on a 128-CPU M2 `main` node. The 48-slot per-cluster
+targets fit on one node per cluster (two 24-conversation workers request 48 CPUs
+/ 112 GiB total). Do not allocate one node per agent or reserve 108 nodes. When
+a pool uses multiple nodes, split those nodes equally across its workers and keep
+each worker request sized to its conversations so Slurm can pack workers onto
+shared nodes.
 
 Treat these budgets as initial measurements to validate. Slurm/container cgroups
 enforce aggregate runtime resources and explicit build-job limits. Conversations
@@ -695,7 +704,7 @@ the later user decisions:
 | OpenBao and five-day credentials | Fleet-secret management with enforceable issuer lifetimes; native Codex authentication stays private per runtime |
 | Workspace badges, image SBOMs, alerts | Restore with verified enforcement, actual build evidence, and aggregate metrics |
 | Four providers shipping together | Codex first; preserve later-provider extension points |
-| One fully consumed 128-CPU / 512-GiB pool | Five runtimes serving 108 agents; corrected per-runtime overhead and separate tool capacity |
+| One fully consumed 128-CPU / 512-GiB pool | Five shared runtimes serving 108 agents with 1 CPU / 2 GiB per conversation packed onto shared nodes (up to 96/128 agents per M1/M2 node), not one node per agent, plus separate tool capacity |
 | Per-conversation tmux/container/Slurm step | Five shared provider runtimes with independent logical ownership; tested tool execution boundaries and aggregate allocation limits |
 | Separate local control database; metadata-only NATS | GitHub-backed orchestration, private recovery journals, Keystone canonical work/control/event transport |
 | Separate `SlurmPool` API namespace | Compatible `myrmidons/v1` `ExecutionPool` with explicit backend and purpose |
