@@ -76,8 +76,8 @@ spec:
   platform: {platform}
   workers: 2
   conversationsPerWorker: 24
-  allocation: {{cpus: 24, memoryGiB: 56, gpus: 0}}
-  overhead: {{cpus: 0, memoryGiB: 8}}
+  allocation: {{cpus: 26, memoryGiB: 58, gpus: 0}}
+  overhead: {{cpus: 2, memoryGiB: 10}}
   workload: {{cpus: 24, memoryGiB: 48}}
   workerProfiles:
     - workerId: m1-agents-01
@@ -124,8 +124,8 @@ class SlurmPreflightTests(unittest.TestCase):
         self.assertEqual(pool["host"], "m1")
         self.assertEqual(pool["partition"], "main")
         self.assertEqual(pool["nodeList"], [])
-        self.assertEqual(pool["allocation"], {"cpus": 24, "memoryGiB": 56, "gpus": 0})
-        self.assertEqual(pool["overhead"], {"cpus": 0, "memoryGiB": 8})
+        self.assertEqual(pool["allocation"], {"cpus": 26, "memoryGiB": 58, "gpus": 0})
+        self.assertEqual(pool["overhead"], {"cpus": 2, "memoryGiB": 10})
         self.assertEqual(pool["workload"], {"cpus": 24, "memoryGiB": 48})
         self.assertTrue(pool["admissionEnabled"])
         self.assertEqual(pool["image"], IMAGE)
