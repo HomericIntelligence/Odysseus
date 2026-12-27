@@ -7,6 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
+### Added
+- Fleet Slurm preflight projects and checks node lists (#564).
+- Fleet web accepts the validated Codex 0.179.0 runtime (#566).
+- Per-conversation agent budgets and node packing validation (#567).
+
+### Changed
+- Myrmidons provisioning pins advance to the Fleet images (#570).
+- The top-level installer rebuilds from the latest component releases,
+  including Scylla v0.2.2.
+
+### Fixed
+- Worker supervision reserve is counted in the agent budget (#568).
+
 ## [0.5.0] - 2026-12-18
 
 ### Added
@@ -120,5 +135,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `pixi.toml` with `just` dependency.
 - Local dev symlinks for all submodule paths (dev convenience, not portable).
 
-[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.1
 [0.5.0]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.0
