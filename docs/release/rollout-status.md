@@ -16,10 +16,10 @@ request state for the release rollout.
 | Argus | Released `v0.3.0` | PRs #677, #679, and #678 merged; tag release succeeded with `argus-exporter-v0.3.0.tar.gz` and `.sha256` | None |
 | AchaeanFleet | Released `v0.1.0` | Release recorded; references-only component | None |
 | Charybdis | Released `v0.1.1` | Tag release workflow succeeded; amd64/arm64 archives and SHA-256 sidecars verified | None |
-| Scylla | Existing `v0.1.0` release | PR #2129 is updated and queued; PR #2130 prepares `v0.2.0` | Merge #2129 and #2130, then cut `v0.2.0` and verify its CI-image scan and release assets |
+| Scylla | Released `v0.2.2` | Signed tag `v0.2.2` on a merged commit; release assets `scylla-0.2.2-py3-none-any.whl`, `scylla-0.2.2.tar.gz`, and `SHA256SUMS` verified with `sha256sum -c`; `Release` run 51674748500 failed only in `publish-pypi` | PyPI publish blocked: trusted-publisher exchange returns `invalid-publisher` for `environment: pypi` |
 | Athena | Existing `v0.7.2` release | Release assets verified; plugin release path retained because the Actions allowlist blocks external reusable workflows | None |
-| Odysseus | Installer release pending | Top-level installer workflow and component configuration merged; all 15 component release asset checks pass | Cut the signed `v0.5.0` tag and verify the installer release assets |
-| Odyssey | `v0.3.3` tag launched | `v0.3.2` release assets verified (`odyssey-0.3.2-py3-none-any.whl`, `.conda`, `.mojopkg`, `BUILD_MANIFEST.txt`, `checksums.txt`); #5875 fixed the wheel version and SBOM upload permission; PR #5872 updated for the Linux x86-64 wheel/source-archive path | Wait for the `v0.3.3` release and #5872 checks; verify the SBOM asset, then merge #5872 |
+| Odysseus | Released `v0.5.1` | Signed tag `v0.5.1` on merged commit `7848fbd`; `Release` workflow succeeded; assets `odysseus-installer-0.5.1.tar.gz`, `.sha256`, `release-manifest.json`, and `SHA256SUMS` verified; installer `--check` passed for 15 components; manifest includes Scylla `v0.2.2` | None |
+| Odyssey | Released `v0.3.3` | Release assets verified (`odyssey-0.3.3-py3-none-any.whl`, `odyssey-0.3.3-hb0f4dca_0.conda`, `odyssey.mojopkg`, `BUILD_MANIFEST.txt`, `checksums.txt`); #5876 fixed draft-release and SBOM upload ordering for future releases | None (`v0.3.3` has no SBOM asset; fixed for future releases in #5876) |
 | Hephaestus | Released `v0.14.1` | Release assets verified | None |
 
 ## Verification evidence
@@ -28,12 +28,13 @@ request state for the release rollout.
 - **Release assets:** checked through GitHub release metadata for all 15
   components in the root installer configuration; each component has usable
   assets or is configured as references/allow-empty.
-- **Workflow results:** inspected the Keystone, Charybdis, Agamemnon, Argus, and
-  Odyssey tag-release runs. Failures were recorded and fixed forward; no tag was
-  moved to repair a release.
-- **Blocked external configuration:** PyPI trusted publishers for Agamemnon and
-  Telemachy reject the workflow's OIDC claims with `invalid-publisher`. These
-  require PyPI project configuration outside the repositories.
+- **Workflow results:** inspected the Keystone, Charybdis, Agamemnon, Argus,
+  Odyssey, Scylla, and Odysseus v0.5.1 tag-release runs. Failures were recorded
+  and fixed forward; no tag was moved to repair a release.
+- **Blocked external configuration:** PyPI trusted publishers for Agamemnon,
+  Telemachy, and Scylla reject the workflow's OIDC claims with
+  `invalid-publisher`. These require PyPI project configuration outside the
+  repositories.
 
 ## Manual release procedure
 
