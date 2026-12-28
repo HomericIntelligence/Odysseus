@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-28
+
+### Changed
+- The top-level installer rebuilds from the latest component releases,
+  including Keystone v0.1.3.
+
 ## [0.5.1] - 2026-12-26
 
 ### Added
@@ -135,6 +141,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `pixi.toml` with `just` dependency.
 - Local dev symlinks for all submodule paths (dev convenience, not portable).
 
-[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/HomericIntelligence/Odysseus/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.2
 [0.5.1]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.1
 [0.5.0]: https://github.com/HomericIntelligence/Odysseus/releases/tag/v0.5.0
