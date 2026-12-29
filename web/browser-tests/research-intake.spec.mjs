@@ -753,6 +753,7 @@ test("phone intake keeps every navigation action within the viewport", async ({
     "Work items",
     "Workers",
     "Pipeline",
+    "Factory",
     "Research intake",
     "Observation history",
   ];
