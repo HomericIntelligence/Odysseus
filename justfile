@@ -688,6 +688,14 @@ e2e-multi-dry-run NATS_URL="nats://localhost:4222":
 e2e-test-myrmidon-issue-number:
     bash e2e/test-myrmidon-issue-number.sh
 
+# M2 mesh ladder (DRY_RUN, hermetic temp NATS — never the live bus)
+e2e-mesh-dry-run:
+    bash e2e/test-m2-mesh.sh ladder
+
+# M2 mesh chaos proof (SIGKILL test-role worker mid-stage, restart = re-run)
+e2e-mesh-chaos:
+    bash e2e/test-m2-mesh.sh chaos
+
 # Build E2E container images
 e2e-build:
     podman compose -f docker-compose.e2e.yml build
