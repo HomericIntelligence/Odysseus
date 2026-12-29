@@ -10,6 +10,8 @@ import {
 import { useSessionControls } from "./SessionControls";
 import { SessionOutput } from "./SessionOutput";
 import { ProjectsPanel } from "./ProjectsPanel";
+import { FactoryPanel } from "./FactoryPanel";
+import type { FactoryTask } from "./factory";
 import { ResearchIntake } from "./ResearchIntake";
 import { AttentionPanel } from "./AttentionPanel";
 import {
@@ -97,6 +99,8 @@ type Snapshot = {
   items: Item[];
   observations: Packet[];
   resources: Record<string, Item[]>;
+  factoryTasks?: FactoryTask[];
+  factoryTruncated?: boolean;
   sources: Record<string, { status: string; observedAt: string }>;
   components: string[];
   gap: boolean;
@@ -504,6 +508,7 @@ function App() {
             "Work items",
             "Workers",
             "Pipeline",
+            "Factory",
             "Research intake",
             "Observation history",
           ].map((name, i) => (
@@ -513,7 +518,7 @@ function App() {
               onClick={() => setTab(name)}
             >
               <span className="nav-icon" aria-hidden="true">
-                {["⌘", "◎", "▤", "▦", "⇢", "◇", "◷"][i]}
+                {["⌘", "◎", "▤", "▦", "⇢", "⚙", "◇", "◷"][i]}
               </span>
               {name}
             </button>
@@ -871,6 +876,14 @@ function App() {
               setSelected(item);
               setPacket(null);
             }}
+          />
+        ) : tab === "Factory" ? (
+          <FactoryPanel
+            tasks={snapshot?.factoryTasks ?? []}
+            items={items}
+            source={snapshot?.sources.factory}
+            now={now}
+            truncated={snapshot?.factoryTruncated}
           />
         ) : tab === "Workers" ? (
           <FleetCapacity

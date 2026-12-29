@@ -1,7 +1,8 @@
 # Odysseus Fleet web application
 
-The Fleet web application presents work ownership, the GitHub pipeline projection,
-and observed message flow from Agamemnon and Keystone. It is an initial implementation of the
+The Fleet web application presents work ownership, the GitHub pipeline and
+GitHub-triggered factory projections, and observed message flow from Agamemnon and
+Keystone. It is an initial implementation of the
 [Fleet plan](../docs/homeric-fleet-plan.md). A Research intake view now submits
 publishable requirements through Nestor's supported durable intake API. A selected session
 can display an explicitly registered, retained command-output bundle. Conversation history,
@@ -116,6 +117,23 @@ remain visible. Historical traffic is bounded to 250 observations by default.
 Without the optional restart cache, history is memory-only. Loss counters describe observed
 coverage limits, not an estimate of all missing network packets. Host and item
 correlation require an unambiguous matching generation and owner.
+
+## Factory projection
+
+The Factory view polls Agamemnon's authenticated `/v1/factory/tasks?limit=200`
+endpoint on the same three-second cadence as the Fleet resource collections. It
+is a read-only projection: the browser never mutates factory state, labels, or
+claims directly. A failed poll retains the previous tasks and marks the source
+unavailable; freshness is shown as Current, Stale, or Unknown.
+
+Each task card keeps separate dimensions for workflow stage, exact GitHub gate
+label, durable outbox/claim admission state, observed agent/worker/session
+activity, review gates, clarifications or escalations, and blockers. Review gates
+derive from recorded approvals and verdicts; a stale historical GO does not
+survive an invalidated approval. Only bounded, sanitized fields enter the
+browser snapshot, and unknown task fields, raw issue entities, prompts, and
+credentials are excluded. The view does not invent CI or merge state that
+Agamemnon has not projected.
 
 ## Configured fleet targets and observed capacity
 
