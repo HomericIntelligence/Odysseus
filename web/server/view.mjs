@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { projectMetadata } from "./projects.mjs";
 import { AttentionProjection } from "./attention.mjs";
+import { normalizeFactoryTasks } from "./factory.mjs";
 
 export const COMPONENTS = [
   "odysseus",
@@ -455,7 +456,15 @@ export class FleetView {
     });
     this.fleetConfig = { status: "not_configured", fleets: [], pools: [] };
     this.setFleetConfiguration(fleetConfig);
+    this.factoryTasks = [];
+    this.factoryTruncated = false;
     this.onHistoryChange = undefined;
+  }
+
+  setFactoryTasks(input, { truncated = false } = {}) {
+    const tasks = normalizeFactoryTasks(input);
+    this.factoryTasks = tasks;
+    this.factoryTruncated = Boolean(truncated);
   }
 
   setFleetConfiguration(input) {
@@ -698,6 +707,8 @@ export class FleetView {
           }
         : undefined,
       resources: this.resources,
+      factoryTasks: this.factoryTasks,
+      factoryTruncated: this.factoryTruncated,
       items: [...sessions, ...builds],
       observations: this.observations.slice(),
       attention: this.attention.snapshot(),

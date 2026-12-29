@@ -12,6 +12,7 @@ import {
   connectObservations,
   pollFleet,
 } from "./collector.mjs";
+import { pollFactoryTasks } from "./factory.mjs";
 
 const fleetConfig = await loadFleetConfiguration(
   process.env.ODYSSEUS_MYRMIDONS_DIR,
@@ -117,6 +118,11 @@ ready = true;
 console.log(`Odysseus Fleet: http://127.0.0.1:${port}`);
 const poll = async () => {
   await pollFleet({
+    view,
+    url: process.env.ODYSSEUS_AGAMEMNON_URL,
+    apiKey: process.env.AGAMEMNON_API_KEY,
+  });
+  await pollFactoryTasks({
     view,
     url: process.env.ODYSSEUS_AGAMEMNON_URL,
     apiKey: process.env.AGAMEMNON_API_KEY,
