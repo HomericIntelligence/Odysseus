@@ -356,6 +356,113 @@ test("factory clarification pause, escalations, label projection and budget beco
   );
 });
 
+test("factory projection accepts state:needs-human and preserves remediation evidence", () => {
+  assert.ok(FACTORY_STATES.includes("state:needs-human"));
+  const raw = factoryTask({
+    state: "state:needs-human",
+    claim: null,
+    pendingAdmission: false,
+    outbox: [],
+    verdicts: [
+      {
+        kind: "research-no-go",
+        state: "state:research-no-go",
+        routedState: "state:needs-human",
+      },
+    ],
+    escalations: [
+      {
+        reason: "remediation_budget_exhausted",
+        stage: "research",
+        generation: 5,
+      },
+    ],
+    remediation: {
+      budget: 3,
+      used: { research: 4, plan: 0, implementation: 0 },
+    },
+  });
+  const collection = projectFactoryCollection({ tasks: [raw], total: 1 });
+  const task = collection.tasks[0];
+  assert.equal(task.state, "state:needs-human");
+  assert.equal(task.verdicts[0].routedState, "state:needs-human");
+  assert.equal(task.escalations[0].stage, "research");
+  assert.deepEqual(task.remediation, {
+    budget: 3,
+    used: { research: 4, plan: 0, implementation: 0 },
+  });
+  const [card] = deriveFactoryCards([task], [], undefined, Date.now());
+  assert.equal(card.stage, "Needs human");
+  assert.ok(card.blockers.includes("Needs human decision"));
+  assert.equal(
+    card.blockers.some((blocker) =>
+      blocker.startsWith("No active claim or admission"),
+    ),
+    false,
+  );
+});
+
+test("factory projection shows verified merged delivery from the merge receipt", () => {
+  const merged = factoryTask({
+    state: "state:implementation-go",
+    claim: null,
+    pendingAdmission: false,
+    outbox: [],
+    approvals: { research: true, plan: true, implementation: true },
+    completed: true,
+    completedAt: "2026-12-29T00:05:00Z",
+    mergeReceipt: {
+      mergedSha: "abcdef1234567890",
+      prHead: "123456abcdef7890",
+      generation: 6,
+      workerId: "worker-green",
+      recordedAt: "2026-12-29T00:05:00Z",
+    },
+  });
+  const task = projectFactoryCollection({ tasks: [merged], total: 1 }).tasks[0];
+  assert.equal(task.completed, true);
+  assert.equal(task.mergeReceipt.mergedSha, "abcdef1234567890");
+  const now = Date.parse("2026-12-29T00:05:01Z");
+  const [card] = deriveFactoryCards(
+    [task],
+    [],
+    { status: "connected", observedAt: "2026-12-29T00:05:00Z" },
+    now,
+  );
+  assert.equal(card.stage, "Merged (abcdef123456)");
+  assert.equal(card.mesh, "Completed · merged receipt recorded");
+  assert.equal(card.attention, "None");
+  assert.equal(
+    card.blockers.some((blocker) =>
+      blocker.startsWith("No active claim or admission"),
+    ),
+    false,
+  );
+});
+
+test("factory projection rejects malformed merge receipt and remediation evidence", () => {
+  assert.throws(
+    () =>
+      projectFactoryCollection({
+        tasks: [factoryTask({ mergeReceipt: { mergedSha: "abc" } })],
+        total: 1,
+      }),
+    /Invalid factory merge receipt/,
+  );
+  assert.throws(
+    () =>
+      projectFactoryCollection({
+        tasks: [
+          factoryTask({
+            remediation: { budget: 3, used: { research: -1 } },
+          }),
+        ],
+        total: 1,
+      }),
+    /Invalid factory remediation/,
+  );
+});
+
 test("factory freshness is explicit about current, stale, and unknown sources", () => {
   const now = Date.parse("2026-12-29T00:00:20Z");
   assert.equal(

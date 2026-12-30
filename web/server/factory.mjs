@@ -9,6 +9,7 @@ export const FACTORY_STATES = [
   "state:plan-go",
   "state:implementation-no-go",
   "state:implementation-go",
+  "state:needs-human",
   "state:skip",
 ];
 const states = new Set(FACTORY_STATES);
@@ -89,6 +90,7 @@ function projectVerdicts(input) {
       ["requester", 160],
       ["findingsRef", 256],
       ["scope", 64],
+      ["routedState", 64],
     ]) {
       const value = text(verdict[key], max);
       if (value) projected[key] = value;
@@ -109,7 +111,7 @@ function projectEscalations(input) {
     )
       throw new Error("Invalid factory escalation");
     const projected = {};
-    for (const key of ["requestId", "requester", "reason", "artifact"])
+    for (const key of ["requestId", "requester", "reason", "artifact", "stage"])
       if (text(escalation[key], 320) !== undefined)
         projected[key] = text(escalation[key], 320);
     if (positiveInteger(escalation.generation) !== undefined)
@@ -185,6 +187,44 @@ function projectLabelProjection(input) {
   return projected;
 }
 
+function projectRemediation(input) {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "object" || Array.isArray(input))
+    throw new Error("Invalid factory remediation");
+  const budget = positiveInteger(input.budget);
+  const used = input.used;
+  if (
+    budget === undefined ||
+    !used ||
+    typeof used !== "object" ||
+    Array.isArray(used)
+  )
+    throw new Error("Invalid factory remediation");
+  const counts = {};
+  for (const stage of ["research", "plan", "implementation"]) {
+    const count = nonNegativeInteger(used[stage]);
+    if (count === undefined) throw new Error("Invalid factory remediation");
+    counts[stage] = count;
+  }
+  return { budget, used: counts };
+}
+
+function projectMergeReceipt(input) {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "object" || Array.isArray(input))
+    throw new Error("Invalid factory merge receipt");
+  const mergedSha = text(input.mergedSha, 256);
+  const prHead = text(input.prHead, 256);
+  const generation = positiveInteger(input.generation);
+  const recordedAt = date(input.recordedAt);
+  if (!mergedSha || !prHead || generation === undefined || !recordedAt)
+    throw new Error("Invalid factory merge receipt");
+  const projected = { mergedSha, prHead, generation, recordedAt };
+  const workerId = text(input.workerId, 160);
+  if (workerId) projected.workerId = workerId;
+  return projected;
+}
+
 function projectArtifacts(input) {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("Invalid factory artifacts");
@@ -251,6 +291,14 @@ export function projectFactoryTask(input) {
   if (createdAt) projected.createdAt = createdAt;
   const labelProjection = projectLabelProjection(input.labelProjection);
   if (labelProjection) projected.labelProjection = labelProjection;
+  const remediation = projectRemediation(input.remediation);
+  if (remediation) projected.remediation = remediation;
+  const mergeReceipt = projectMergeReceipt(input.mergeReceipt);
+  if (mergeReceipt) projected.mergeReceipt = mergeReceipt;
+  if (boolean(input.completed) !== undefined)
+    projected.completed = input.completed;
+  const completedAt = date(input.completedAt);
+  if (completedAt) projected.completedAt = completedAt;
   return projected;
 }
 
