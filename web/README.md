@@ -132,8 +132,9 @@ activity, review gates, clarifications or escalations, and blockers. Review gate
 derive from recorded approvals and verdicts; a stale historical GO does not
 survive an invalidated approval. Only bounded, sanitized fields enter the
 browser snapshot, and unknown task fields, raw issue entities, prompts, and
-credentials are excluded. The view does not invent CI or merge state that
-Agamemnon has not projected.
+credentials are excluded. Verified merge receipts mark merged delivery, and
+`state:needs-human` escalation states surface as explicit blockers. The view does
+not invent CI or merge state that Agamemnon has not projected.
 
 ## Configured fleet targets and observed capacity
 
