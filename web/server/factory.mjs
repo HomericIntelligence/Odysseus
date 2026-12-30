@@ -82,6 +82,9 @@ function projectVerdicts(input) {
     if (!kind) throw new Error("Invalid factory verdict");
     const projected = { kind };
     for (const [key, max] of [
+      ["verdictId", 256],
+      ["stage", 64],
+      ["role", 64],
       ["state", 64],
       ["artifactKind", 64],
       ["artifact", 256],
@@ -95,6 +98,9 @@ function projectVerdicts(input) {
       const value = text(verdict[key], max);
       if (value) projected[key] = value;
     }
+    for (const key of ["generation", "attempt"])
+      if (positiveInteger(verdict[key]) !== undefined)
+        projected[key] = verdict[key];
     if (date(verdict.at)) projected.at = date(verdict.at);
     return projected;
   });
@@ -209,6 +215,41 @@ function projectRemediation(input) {
   return { budget, used: counts };
 }
 
+function projectMergeGate(input) {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "object" || Array.isArray(input))
+    throw new Error("Invalid factory merge receipt gate");
+  const projected = {};
+  if (input.requiredChecks !== undefined) {
+    if (
+      !Array.isArray(input.requiredChecks) ||
+      input.requiredChecks.length > 512
+    )
+      throw new Error("Invalid factory merge receipt gate");
+    projected.requiredChecks = input.requiredChecks
+      .map((check) => text(check, 160))
+      .filter(Boolean);
+  }
+  for (const key of [
+    "requiredSignatures",
+    "signatureValid",
+    "requiresMergeQueue",
+    "mergeQueueUsed",
+    "autoMergeEnabled",
+  ])
+    if (boolean(input[key]) !== undefined) projected[key] = input[key];
+  for (const key of [
+    "unresolvedReviewThreads",
+    "requiredApprovingReviews",
+    "approvingReviews",
+  ])
+    if (nonNegativeInteger(input[key]) !== undefined)
+      projected[key] = input[key];
+  const autoMergeActor = text(input.autoMergeActor, 160);
+  if (autoMergeActor) projected.autoMergeActor = autoMergeActor;
+  return projected;
+}
+
 function projectMergeReceipt(input) {
   if (input === undefined || input === null) return undefined;
   if (typeof input !== "object" || Array.isArray(input))
@@ -222,6 +263,10 @@ function projectMergeReceipt(input) {
   const projected = { mergedSha, prHead, generation, recordedAt };
   const workerId = text(input.workerId, 160);
   if (workerId) projected.workerId = workerId;
+  if (positiveInteger(input.prNumber) !== undefined)
+    projected.prNumber = input.prNumber;
+  const gate = projectMergeGate(input.gate);
+  if (gate) projected.gate = gate;
   return projected;
 }
 

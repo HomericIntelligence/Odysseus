@@ -13,7 +13,12 @@ export type FactoryQuestion = {
   savedState?: string;
 };
 export type FactoryVerdict = {
+  verdictId?: string;
   kind: string;
+  stage?: string;
+  role?: string;
+  generation?: number;
+  attempt?: number;
   state?: string;
   artifactKind?: string;
   artifact?: string;
@@ -22,6 +27,7 @@ export type FactoryVerdict = {
   requester?: string;
   findingsRef?: string;
   scope?: string;
+  routedState?: string;
   at?: string;
 };
 export type FactoryEscalation = {
@@ -65,11 +71,25 @@ export type FactoryRemediation = {
   budget: number;
   used: { research: number; plan: number; implementation: number };
 };
+export type FactoryMergeGate = {
+  requiredChecks?: string[];
+  requiredSignatures?: boolean;
+  signatureValid?: boolean;
+  unresolvedReviewThreads?: number;
+  requiresMergeQueue?: boolean;
+  mergeQueueUsed?: boolean;
+  autoMergeEnabled?: boolean;
+  autoMergeActor?: string;
+  requiredApprovingReviews?: number;
+  approvingReviews?: number;
+};
 export type FactoryMergeReceipt = {
   mergedSha: string;
   prHead: string;
+  prNumber?: number;
   generation: number;
   workerId?: string;
+  gate?: FactoryMergeGate;
   recordedAt: string;
 };
 export type FactoryTask = {

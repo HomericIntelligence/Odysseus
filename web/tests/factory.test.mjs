@@ -365,7 +365,12 @@ test("factory projection accepts state:needs-human and preserves remediation evi
     outbox: [],
     verdicts: [
       {
+        verdictId: "verdict-1",
         kind: "research-no-go",
+        stage: "research",
+        role: "research",
+        generation: 5,
+        attempt: 1,
         state: "state:research-no-go",
         routedState: "state:needs-human",
       },
@@ -386,6 +391,9 @@ test("factory projection accepts state:needs-human and preserves remediation evi
   const task = collection.tasks[0];
   assert.equal(task.state, "state:needs-human");
   assert.equal(task.verdicts[0].routedState, "state:needs-human");
+  assert.equal(task.verdicts[0].verdictId, "verdict-1");
+  assert.equal(task.verdicts[0].stage, "research");
+  assert.equal(task.verdicts[0].generation, 5);
   assert.equal(task.escalations[0].stage, "research");
   assert.deepEqual(task.remediation, {
     budget: 3,
@@ -414,14 +422,33 @@ test("factory projection shows verified merged delivery from the merge receipt",
     mergeReceipt: {
       mergedSha: "abcdef1234567890",
       prHead: "123456abcdef7890",
+      prNumber: 42,
       generation: 6,
       workerId: "worker-green",
+      gate: {
+        requiredChecks: ["lint", "unit-tests"],
+        requiredSignatures: true,
+        signatureValid: true,
+        unresolvedReviewThreads: 0,
+        requiresMergeQueue: true,
+        mergeQueueUsed: true,
+        autoMergeEnabled: true,
+        autoMergeActor: "factory-bot",
+        requiredApprovingReviews: 1,
+        approvingReviews: 1,
+      },
       recordedAt: "2026-12-29T00:05:00Z",
     },
   });
   const task = projectFactoryCollection({ tasks: [merged], total: 1 }).tasks[0];
   assert.equal(task.completed, true);
   assert.equal(task.mergeReceipt.mergedSha, "abcdef1234567890");
+  assert.equal(task.mergeReceipt.prNumber, 42);
+  assert.deepEqual(task.mergeReceipt.gate.requiredChecks, [
+    "lint",
+    "unit-tests",
+  ]);
+  assert.equal(task.mergeReceipt.gate.mergeQueueUsed, true);
   const now = Date.parse("2026-12-29T00:05:01Z");
   const [card] = deriveFactoryCards(
     [task],
@@ -448,6 +475,24 @@ test("factory projection rejects malformed merge receipt and remediation evidenc
         total: 1,
       }),
     /Invalid factory merge receipt/,
+  );
+  assert.throws(
+    () =>
+      projectFactoryCollection({
+        tasks: [
+          factoryTask({
+            mergeReceipt: {
+              mergedSha: "abcdef1234567890",
+              prHead: "123456abcdef7890",
+              generation: 6,
+              gate: { requiredChecks: "lint" },
+              recordedAt: "2026-12-29T00:05:00Z",
+            },
+          }),
+        ],
+        total: 1,
+      }),
+    /Invalid factory merge receipt gate/,
   );
   assert.throws(
     () =>
