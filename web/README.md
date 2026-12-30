@@ -20,28 +20,28 @@ and experiment execution remain implementation work.
    actual component records and observations. Without sources the application
    deliberately shows an empty view.
 
-| Variable                           | Purpose                                                                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ODYSSEUS_WEB_PORT`                | Loopback port; default `8765`                                                                                                                                            |
-| `ODYSSEUS_MYRMIDONS_DIR`           | Optional Myrmidons dataset checkout containing `fleets/` and `pools/`; displays configured fleet targets and execution pools separately from observed controller records |
-| `ODYSSEUS_OBSERVATION_HISTORY_DIR` | Optional canonical owner-only directory outside source and shared scratch for the bounded observation restart cache                                                      |
-| `ODYSSEUS_AGAMEMNON_URL`           | Supported controller endpoint; HTTPS except for loopback HTTP                                                                                                            |
-| `AGAMEMNON_API_KEY`                | Backend credential for the controller                                                                                                                                    |
-| `ODYSSEUS_NATS_URL`                | Optional TLS observation endpoint                                                                                                                                        |
-| `ODYSSEUS_NATS_CREDS_FILE`         | Private NATS credentials file for the observation subscription                                                                                                           |
-| `ODYSSEUS_NATS_CA_FILE`            | Optional private CA bundle for the TLS connection                                                                                                                        |
-| `ODYSSEUS_NATS_CERT_FILE`          | Optional client certificate for mutual TLS with `ODYSSEUS_NATS_KEY_FILE`                                                                                                 |
-| `ODYSSEUS_NATS_KEY_FILE`           | Optional private client key for mutual TLS with `ODYSSEUS_NATS_CERT_FILE`                                                                                                |
-| `ODYSSEUS_NATS_ALLOW_LOCAL`        | `1` permits a plaintext literal-loopback broker for local testing                                                                                                        |
-| `ODYSSEUS_ENABLE_RESEARCH_INTAKE`  | `1` enables the Nestor intake proxy using backend credentials                                                                                                            |
-| `ODYSSEUS_NESTOR_URL`              | Nestor HTTP endpoint; HTTPS except for loopback HTTP                                                                                                                     |
-| `NESTOR_AUTH_TOKEN`                | Backend-only bearer credential for Nestor                                                                                                                                |
-| `ODYSSEUS_ENABLE_RESEARCH_IMPORT`  | `1` enables confirmed-intake import and known-task reads using the configured Agamemnon endpoint and credential                                                          |
-| `ODYSSEUS_ENABLE_COMMANDS`         | `1` explicitly enables supported session commands                                                                                                                        |
-| `ODYSSEUS_EXECUTION_HOST`          | Controller host identity for this machine; defaults to the operating-system hostname                                                                                     |
-| `ODYSSEUS_INPUT_SPOOLS`            | JSON mapping of worker IDs to private absolute spool directories                                                                                                         |
-| `ODYSSEUS_WORKER_STATE_DIRS`       | JSON mapping of worker IDs to private same-host directories containing `worker.sock`, for approvals/questions                                                            |
-| `ODYSSEUS_SESSION_OUTPUT_BUNDLES`  | JSON array of operator-collected immutable output bundles; each entry supplies `path`, `receiptDigest` and full `identity`                                               |
+| Variable | Purpose |
+|---|---|
+| `ODYSSEUS_WEB_PORT` | Loopback port; default `8765` |
+| `ODYSSEUS_MYRMIDONS_DIR` | Optional Myrmidons dataset checkout containing `fleets/` and `pools/`; displays configured fleet targets and execution pools separately from observed controller records |
+| `ODYSSEUS_OBSERVATION_HISTORY_DIR` | Optional canonical owner-only directory outside source and shared scratch for the bounded observation restart cache |
+| `ODYSSEUS_AGAMEMNON_URL` | Supported controller endpoint; HTTPS except for loopback HTTP |
+| `AGAMEMNON_API_KEY` | Backend credential for the controller |
+| `ODYSSEUS_NATS_URL` | Optional TLS observation endpoint |
+| `ODYSSEUS_NATS_CREDS_FILE` | Private NATS credentials file for the observation subscription |
+| `ODYSSEUS_NATS_CA_FILE` | Optional private CA bundle for the TLS connection |
+| `ODYSSEUS_NATS_CERT_FILE` | Optional client certificate for mutual TLS with `ODYSSEUS_NATS_KEY_FILE` |
+| `ODYSSEUS_NATS_KEY_FILE` | Optional private client key for mutual TLS with `ODYSSEUS_NATS_CERT_FILE` |
+| `ODYSSEUS_NATS_ALLOW_LOCAL` | `1` permits a plaintext literal-loopback broker for local testing |
+| `ODYSSEUS_ENABLE_RESEARCH_INTAKE` | `1` enables the Nestor intake proxy using backend credentials |
+| `ODYSSEUS_NESTOR_URL` | Nestor HTTP endpoint; HTTPS except for loopback HTTP |
+| `NESTOR_AUTH_TOKEN` | Backend-only bearer credential for Nestor |
+| `ODYSSEUS_ENABLE_RESEARCH_IMPORT` | `1` enables confirmed-intake import and known-task reads using the configured Agamemnon endpoint and credential |
+| `ODYSSEUS_ENABLE_COMMANDS` | `1` explicitly enables supported session commands |
+| `ODYSSEUS_EXECUTION_HOST` | Controller host identity for this machine; defaults to the operating-system hostname |
+| `ODYSSEUS_INPUT_SPOOLS` | JSON mapping of worker IDs to private absolute spool directories |
+| `ODYSSEUS_WORKER_STATE_DIRS` | JSON mapping of worker IDs to private same-host directories containing `worker.sock`, for approvals/questions |
+| `ODYSSEUS_SESSION_OUTPUT_BUNDLES` | JSON array of operator-collected immutable output bundles; each entry supplies `path`, `receiptDigest` and full `identity` |
 
 Local-machine access is the UI trust boundary. The server requires loopback
 access, allows only its local Host values, and rejects foreign origins and
