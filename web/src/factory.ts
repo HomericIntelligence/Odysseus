@@ -61,6 +61,17 @@ export type FactoryArtifacts = {
   planDigest?: string;
   headSha?: string;
 };
+export type FactoryRemediation = {
+  budget: number;
+  used: { research: number; plan: number; implementation: number };
+};
+export type FactoryMergeReceipt = {
+  mergedSha: string;
+  prHead: string;
+  generation: number;
+  workerId?: string;
+  recordedAt: string;
+};
 export type FactoryTask = {
   id: string;
   repository: string;
@@ -84,6 +95,10 @@ export type FactoryTask = {
   outbox: FactoryOutboxEntry[];
   transitions: FactoryTransition[];
   labelProjection?: FactoryLabelProjection;
+  remediation?: FactoryRemediation;
+  mergeReceipt?: FactoryMergeReceipt;
+  completed?: boolean;
+  completedAt?: string;
   updatedAt: string;
   createdAt?: string;
 };
@@ -124,6 +139,10 @@ const capitalize = (value: string) =>
 const stateShort = (state: string) => state.replace(/^state:/, "");
 
 export function factoryStage(task: FactoryTask): string {
+  if (task.completed) {
+    const sha = task.mergeReceipt?.mergedSha;
+    return sha ? `Merged (${sha.slice(0, 12)})` : "Merged / completed";
+  }
   switch (task.state) {
     case "state:needs-research":
       return task.attempt > 1 ? "Research rework" : "Research";
@@ -142,6 +161,8 @@ export function factoryStage(task: FactoryTask): string {
       return "Implementation review rejected";
     case "state:implementation-go":
       return "Drive-green / merge wait";
+    case "state:needs-human":
+      return "Needs human";
     case "state:skip":
       return "Skipped";
     default:
@@ -176,6 +197,7 @@ export function factoryGates(task: FactoryTask): FactoryCard["gates"] {
 }
 
 export function factoryMesh(task: FactoryTask): string {
+  if (task.completed) return "Completed · merged receipt recorded";
   if (task.paused) return "Paused · claim released";
   const pending = task.outbox.filter((entry) => entry.status === "pending");
   if (pending.length) {
@@ -189,6 +211,7 @@ export function factoryMesh(task: FactoryTask): string {
 }
 
 export function factoryAttention(task: FactoryTask): string {
+  if (task.completed) return "None";
   if (task.pendingQuestion) {
     const question = task.pendingQuestion;
     return `Waiting for clarification ${question.questionId}: ${question.question}`;
@@ -223,9 +246,17 @@ export function factoryBlockers(task: FactoryTask): string[] {
     blockers.push(
       `Escalation recorded${escalation.reason ? `: ${escalation.reason}` : ""}`,
     );
-  if (!task.paused && !task.pendingAdmission && !task.claim && !pendingOutbox)
+  if (task.state === "state:needs-human") blockers.push("Needs human decision");
+  if (
+    !task.completed &&
+    task.state !== "state:needs-human" &&
+    !task.paused &&
+    !task.pendingAdmission &&
+    !task.claim &&
+    !pendingOutbox
+  )
     blockers.push("No active claim or admission");
-  if (task.attempt > 3)
+  if (!task.completed && task.attempt > 3)
     blockers.push(`Attempt ${task.attempt} exceeds the default 3-round budget`);
   return blockers;
 }
