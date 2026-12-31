@@ -34,6 +34,7 @@ export type FactoryEscalation = {
   requestId?: string;
   requester?: string;
   reason?: string;
+  stage?: string;
   artifact?: string;
   generation?: number;
   at?: string;
@@ -89,8 +90,13 @@ export type FactoryMergeReceipt = {
   prNumber?: number;
   generation: number;
   workerId?: string;
+  issueClosed?: boolean;
   gate?: FactoryMergeGate;
   recordedAt: string;
+};
+export type FactoryOperatorPause = {
+  reason?: string;
+  pausedAt?: string;
 };
 export type FactoryTask = {
   id: string;
@@ -107,6 +113,11 @@ export type FactoryTask = {
     implementation: boolean;
   };
   paused: boolean;
+  operatorPaused?: boolean;
+  operatorPause?: FactoryOperatorPause;
+  canceled?: boolean;
+  cancelReason?: string;
+  canceledAt?: string;
   pendingAdmission: boolean;
   claim: FactoryClaim | null;
   pendingQuestion: FactoryQuestion | null;
@@ -123,6 +134,13 @@ export type FactoryTask = {
   createdAt?: string;
 };
 
+export type FactoryControlAction = "pause" | "resume" | "retry" | "cancel";
+export const FACTORY_CONTROL_ACTIONS: FactoryControlAction[] = [
+  "pause",
+  "resume",
+  "retry",
+  "cancel",
+];
 export type GateStatus = "GO" | "NO-GO" | "Pending";
 export type FactoryAgentSummary = {
   agentId?: string;
@@ -163,6 +181,7 @@ export function factoryStage(task: FactoryTask): string {
     const sha = task.mergeReceipt?.mergedSha;
     return sha ? `Merged (${sha.slice(0, 12)})` : "Merged / completed";
   }
+  if (task.canceled) return "Canceled";
   switch (task.state) {
     case "state:needs-research":
       return task.attempt > 1 ? "Research rework" : "Research";
@@ -218,6 +237,8 @@ export function factoryGates(task: FactoryTask): FactoryCard["gates"] {
 
 export function factoryMesh(task: FactoryTask): string {
   if (task.completed) return "Completed · merged receipt recorded";
+  if (task.canceled) return "Canceled · claim released";
+  if (task.operatorPaused) return "Paused by operator · claim released";
   if (task.paused) return "Paused · claim released";
   const pending = task.outbox.filter((entry) => entry.status === "pending");
   if (pending.length) {
@@ -232,9 +253,18 @@ export function factoryMesh(task: FactoryTask): string {
 
 export function factoryAttention(task: FactoryTask): string {
   if (task.completed) return "None";
+  if (task.canceled)
+    return task.cancelReason
+      ? `Canceled: ${task.cancelReason}`
+      : "Canceled by operator";
   if (task.pendingQuestion) {
     const question = task.pendingQuestion;
     return `Waiting for clarification ${question.questionId}: ${question.question}`;
+  }
+  if (task.operatorPaused) {
+    const reason =
+      task.operatorPause?.reason ?? task.operatorPause?.pausedAt ?? "";
+    return `Paused by operator${reason ? `: ${reason}` : ""}`;
   }
   if (task.paused) return "Paused (no pending question recorded)";
   const escalation = task.escalations.at(-1);
@@ -243,40 +273,97 @@ export function factoryAttention(task: FactoryTask): string {
   return "None";
 }
 
+export function factoryAvailableActions(
+  task: FactoryTask,
+): FactoryControlAction[] {
+  if (task.completed || task.canceled) return [];
+  const actions: FactoryControlAction[] = [];
+  const clarification = task.paused;
+  const operatorPaused = Boolean(task.operatorPaused);
+  const admissible =
+    task.state !== "state:needs-human" && task.state !== "state:skip";
+  if (!operatorPaused && !clarification && admissible) actions.push("pause");
+  if (operatorPaused && !clarification && admissible) actions.push("resume");
+  if (
+    task.state === "state:needs-human" &&
+    !operatorPaused &&
+    !clarification &&
+    [...task.escalations]
+      .reverse()
+      .some(
+        (escalation) =>
+          escalation.reason === "remediation_budget_exhausted" &&
+          ["research", "plan", "implementation"].includes(
+            escalation.stage ?? "",
+          ),
+      )
+  )
+    actions.push("retry");
+  actions.push("cancel");
+  return actions;
+}
+
 export function factoryBlockers(task: FactoryTask): string[] {
   const blockers: string[] = [];
-  if (task.paused && task.pendingQuestion)
+  if (
+    task.paused &&
+    task.pendingQuestion &&
+    !task.operatorPaused &&
+    !task.canceled
+  )
     blockers.push(
       `Waiting for clarification ${task.pendingQuestion.questionId}`,
     );
-  else if (task.paused) blockers.push("Paused");
-  if (task.pendingAdmission && !task.paused)
+  else if (task.paused && !task.operatorPaused && !task.canceled)
+    blockers.push("Paused");
+  if (task.operatorPaused && !task.canceled)
+    blockers.push(
+      `Paused by operator${task.operatorPause?.reason ? `: ${task.operatorPause.reason}` : ""}`,
+    );
+  if (task.canceled)
+    blockers.push(
+      task.cancelReason ? `Canceled: ${task.cancelReason}` : "Canceled",
+    );
+  if (
+    task.pendingAdmission &&
+    !task.paused &&
+    !task.operatorPaused &&
+    !task.canceled
+  )
     blockers.push(`Admission pending (${stateShort(task.state)})`);
   const pendingOutbox = task.outbox.filter(
     (entry) => entry.status === "pending",
   ).length;
-  if (pendingOutbox > 0 && !task.paused)
+  if (
+    pendingOutbox > 0 &&
+    !task.paused &&
+    !task.operatorPaused &&
+    !task.canceled
+  )
     blockers.push(`Mesh dispatch pending (${pendingOutbox} outbox)`);
   if (task.labelProjection && task.labelProjection.status !== "applied")
     blockers.push(
       `Label projection ${task.labelProjection.status ?? "pending"}`,
     );
   const escalation = task.escalations.at(-1);
-  if (escalation)
+  if (escalation && !task.canceled)
     blockers.push(
       `Escalation recorded${escalation.reason ? `: ${escalation.reason}` : ""}`,
     );
-  if (task.state === "state:needs-human") blockers.push("Needs human decision");
+  if (task.state === "state:needs-human" && !task.canceled)
+    blockers.push("Needs human decision");
   if (
     !task.completed &&
+    !task.canceled &&
     task.state !== "state:needs-human" &&
     !task.paused &&
+    !task.operatorPaused &&
     !task.pendingAdmission &&
     !task.claim &&
     !pendingOutbox
   )
     blockers.push("No active claim or admission");
-  if (!task.completed && task.attempt > 3)
+  if (!task.completed && !task.canceled && task.attempt > 3)
     blockers.push(`Attempt ${task.attempt} exceeds the default 3-round budget`);
   return blockers;
 }

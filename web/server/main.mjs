@@ -12,7 +12,7 @@ import {
   connectObservations,
   pollFleet,
 } from "./collector.mjs";
-import { pollFactoryTasks } from "./factory.mjs";
+import { createFactoryControlService, pollFactoryTasks } from "./factory.mjs";
 
 const fleetConfig = await loadFleetConfiguration(
   process.env.ODYSSEUS_MYRMIDONS_DIR,
@@ -62,6 +62,13 @@ const server = createDashboardServer({
           apiKey: process.env.AGAMEMNON_API_KEY,
           observe: (event) => view.observe(event),
         }
+      : undefined,
+  factoryControls:
+    process.env.ODYSSEUS_ENABLE_FACTORY_CONTROLS === "1"
+      ? createFactoryControlService({
+          url: process.env.ODYSSEUS_AGAMEMNON_URL,
+          apiKey: process.env.AGAMEMNON_API_KEY,
+        })
       : undefined,
   staticDir: resolve(dirname(fileURLToPath(import.meta.url)), "../dist"),
 });

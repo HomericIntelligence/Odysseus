@@ -265,8 +265,22 @@ function projectMergeReceipt(input) {
   if (workerId) projected.workerId = workerId;
   if (positiveInteger(input.prNumber) !== undefined)
     projected.prNumber = input.prNumber;
+  if (boolean(input.issueClosed) !== undefined)
+    projected.issueClosed = input.issueClosed;
   const gate = projectMergeGate(input.gate);
   if (gate) projected.gate = gate;
+  return projected;
+}
+
+function projectOperatorPause(input) {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "object" || Array.isArray(input))
+    throw new Error("Invalid factory operator pause");
+  const projected = {};
+  const reason = text(input.reason, 320);
+  if (reason) projected.reason = reason;
+  const pausedAt = date(input.pausedAt);
+  if (pausedAt) projected.pausedAt = pausedAt;
   return projected;
 }
 
@@ -323,6 +337,8 @@ export function projectFactoryTask(input) {
       implementation: input.approvals.implementation,
     },
     paused: input.paused,
+    operatorPaused: boolean(input.operatorPaused) ?? false,
+    canceled: boolean(input.canceled) ?? false,
     pendingAdmission: boolean(input.pendingAdmission) ?? false,
     claim: projectClaim(input.claim),
     pendingQuestion: projectQuestion(input.pendingQuestion),
@@ -340,6 +356,12 @@ export function projectFactoryTask(input) {
   if (remediation) projected.remediation = remediation;
   const mergeReceipt = projectMergeReceipt(input.mergeReceipt);
   if (mergeReceipt) projected.mergeReceipt = mergeReceipt;
+  const operatorPause = projectOperatorPause(input.operatorPause);
+  if (operatorPause) projected.operatorPause = operatorPause;
+  const cancelReason = text(input.cancelReason, 320);
+  if (cancelReason) projected.cancelReason = cancelReason;
+  const canceledAt = date(input.canceledAt);
+  if (canceledAt) projected.canceledAt = canceledAt;
   if (boolean(input.completed) !== undefined)
     projected.completed = input.completed;
   const completedAt = date(input.completedAt);
@@ -403,4 +425,165 @@ export async function pollFactoryTasks({
     view.setSource("factory", "unavailable");
     return false;
   }
+}
+
+export const FACTORY_CONTROL_ACTIONS = ["pause", "resume", "retry", "cancel"];
+const factoryControlActionSet = new Set(FACTORY_CONTROL_ACTIONS);
+const factoryTaskIdPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+const factoryControlErrors = new Set([
+  "clarification_pending",
+  "invalid_reason",
+  "invalid_request",
+  "retry_not_eligible",
+  "task_ineligible",
+  "task_not_found",
+  "task_paused",
+]);
+const controlObject = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+export function parseFactoryControlInput(input) {
+  if (!controlObject(input)) throw new Error("Invalid factory action");
+  if (
+    Object.keys(input).some(
+      (key) => !["taskId", "action", "reason"].includes(key),
+    ) ||
+    typeof input.taskId !== "string" ||
+    !factoryTaskIdPattern.test(input.taskId) ||
+    typeof input.action !== "string" ||
+    !factoryControlActionSet.has(input.action)
+  )
+    throw new Error("Invalid factory action");
+  const result = { taskId: input.taskId, action: input.action };
+  if (input.reason !== undefined) {
+    if (
+      typeof input.reason !== "string" ||
+      Buffer.byteLength(input.reason, "utf8") > 320 ||
+      /[\x00-\x1f\x7f]/.test(input.reason) ||
+      /[\uD800-\uDFFF]/u.test(input.reason)
+    )
+      throw new Error("Invalid factory action");
+    result.reason = input.reason;
+  }
+  return result;
+}
+
+async function readFactoryError(response) {
+  if (!response.body) return {};
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of response.body) {
+    length += chunk.length;
+    if (length > 4096) throw new Error("Factory error response too large");
+    chunks.push(Buffer.from(chunk));
+  }
+  const value = JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
+  );
+  return controlObject(value) ? value : {};
+}
+
+function factoryActionSucceeded(action, task) {
+  if (action === "pause") return task.operatorPaused;
+  if (action === "resume") return !task.operatorPaused;
+  if (action === "cancel") return task.canceled && task.state === "state:skip";
+  return [
+    "state:research-no-go",
+    "state:plan-no-go",
+    "state:implementation-no-go",
+  ].includes(task.state);
+}
+
+// This is an authenticated write proxy to Agamemnon; Fleet keeps no action
+// queue, so reconnect never replays a write.
+export function createFactoryControlService({
+  url,
+  apiKey,
+  fetchImpl = fetch,
+} = {}) {
+  if (!url) throw new Error("Factory control endpoint is required");
+  if (
+    typeof apiKey !== "string" ||
+    !apiKey ||
+    Buffer.byteLength(apiKey, "utf8") > 8192 ||
+    /[\r\n]/.test(apiKey)
+  )
+    throw new Error("Factory control credential is required");
+  const endpoint = componentEndpoint(url);
+  const uncertain = (error = "factory_unavailable", code = 503) => ({
+    code,
+    body: { error, outcome: "unknown" },
+  });
+  return {
+    async submit(input) {
+      let request;
+      try {
+        request = parseFactoryControlInput(input);
+      } catch {
+        return {
+          code: 400,
+          body: { error: "invalid_request", outcome: "not_submitted" },
+        };
+      }
+      const payload =
+        request.reason !== undefined ? { reason: request.reason } : {};
+      try {
+        const response = await fetchImpl(
+          new URL(
+            `/v1/factory/tasks/${encodeURIComponent(request.taskId)}/${request.action}`,
+            endpoint,
+          ),
+          {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${apiKey}`,
+              accept: "application/json",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(payload),
+            redirect: "error",
+            signal: AbortSignal.timeout(5000),
+          },
+        );
+        if (response.status === 200) {
+          const task = projectFactoryTask(await readComponentJson(response));
+          if (
+            task.id !== request.taskId ||
+            !factoryActionSucceeded(request.action, task)
+          )
+            return uncertain();
+          return {
+            code: 200,
+            body: {
+              status: "submitted",
+              action: request.action,
+              taskId: task.id,
+            },
+          };
+        }
+        if (response.status >= 400 && response.status < 500) {
+          let data;
+          try {
+            data = await readFactoryError(response);
+          } catch {
+            return uncertain();
+          }
+          if (
+            typeof data.error === "string" &&
+            factoryControlErrors.has(data.error)
+          )
+            return {
+              code: response.status,
+              body: { error: data.error, outcome: "not_submitted" },
+            };
+          return uncertain();
+        }
+        await response.body?.cancel();
+        return uncertain();
+      } catch {
+        // Request bytes may already have reached Agamemnon. Never retry or log.
+        return uncertain();
+      }
+    },
+  };
 }
