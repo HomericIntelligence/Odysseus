@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { createIntakeService } from "./intakes.mjs";
+import { FACTORY_CONTROL_ACTIONS } from "./factory.mjs";
 import {
   createIssueImportService,
   createResearchImportService,
@@ -39,6 +40,7 @@ export function createDashboardServer({
   research,
   researchImport,
   issueImport,
+  factoryControls,
   sessionOutput,
 } = {}) {
   if (!view) throw new Error("View is required");
@@ -53,6 +55,7 @@ export function createDashboardServer({
   let pendingCommands = 0;
   let pendingReads = 0;
   let pendingIntakes = 0;
+  let pendingFactoryActions = 0;
   const server = createServer(async (request, response) => {
     response.setHeader("x-content-type-options", "nosniff");
     response.setHeader("referrer-policy", "no-referrer");
@@ -93,6 +96,9 @@ export function createDashboardServer({
           researchIntake: { enabled: Boolean(intakes) },
           researchImport: { enabled: Boolean(imports) },
           ...(issueImports ? { issueImport: { enabled: true } } : {}),
+          factoryControls: factoryControls
+            ? { enabled: true, actions: [...FACTORY_CONTROL_ACTIONS] }
+            : { enabled: false, actions: [] },
         });
       if (
         (url.pathname === "/api/issue-intakes" && request.method === "POST") ||
@@ -320,6 +326,45 @@ export function createDashboardServer({
           return json(response, 503, { error: "unavailable" });
         } finally {
           pendingReads--;
+        }
+      }
+      if (
+        request.method === "POST" &&
+        url.pathname === "/api/factory/actions"
+      ) {
+        if (!origin) return json(response, 403, { error: "Origin required" });
+        if (!factoryControls)
+          return json(response, 503, {
+            error: "not_configured",
+            outcome: "not_submitted",
+          });
+        if (pendingFactoryActions >= 4)
+          return json(response, 429, {
+            error: "busy",
+            outcome: "not_submitted",
+          });
+        pendingFactoryActions++;
+        try {
+          let input;
+          try {
+            input = await body(request, 4096);
+          } catch {
+            return json(response, 400, {
+              error: "invalid_request",
+              outcome: "not_submitted",
+            });
+          }
+          try {
+            const result = await factoryControls.submit(input);
+            return json(response, result.code, result.body);
+          } catch {
+            return json(response, 503, {
+              error: "factory_unavailable",
+              outcome: "unknown",
+            });
+          }
+        } finally {
+          pendingFactoryActions--;
         }
       }
       if (request.method === "POST" && url.pathname === "/api/commands") {

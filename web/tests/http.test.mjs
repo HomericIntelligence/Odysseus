@@ -110,6 +110,123 @@ test("local dashboard opens without a token or session cookie", async (t) => {
   assert.equal((await capabilities.json()).sessionCommands.enabled, false);
 });
 
+test("factory operator controls stay disabled and unconfigured writes are rejected", async (t) => {
+  const { url } = await fixture(t);
+  const capabilities = await (await fetch(`${url}/api/capabilities`)).json();
+  assert.deepEqual(capabilities.factoryControls, {
+    enabled: false,
+    actions: [],
+  });
+  const body = JSON.stringify({ taskId: "factory-1", action: "pause" });
+  for (const headers of [
+    {
+      origin: "https://foreign.example",
+      "content-type": "application/json",
+    },
+    { "sec-fetch-site": "cross-site", "content-type": "application/json" },
+    { "content-type": "application/json" },
+  ])
+    assert.equal(
+      (
+        await fetch(`${url}/api/factory/actions`, {
+          method: "POST",
+          headers,
+          body,
+        })
+      ).status,
+      403,
+    );
+  const disabled = await fetch(`${url}/api/factory/actions`, {
+    method: "POST",
+    headers: { origin: url, "content-type": "application/json" },
+    body,
+  });
+  assert.equal(disabled.status, 503);
+  assert.deepEqual(await disabled.json(), {
+    error: "not_configured",
+    outcome: "not_submitted",
+  });
+});
+
+test("factory operator controls proxy validated actions without exposing upstream details", async (t) => {
+  const calls = [];
+  let result = {
+    code: 200,
+    body: { status: "submitted", action: "pause", taskId: "factory-1" },
+  };
+  let fail = false;
+  const { url } = await fixture(t, {
+    factoryControls: {
+      submit: async (input) => {
+        calls.push(input);
+        if (fail) throw new Error("private upstream failure");
+        return result;
+      },
+    },
+  });
+  const capabilities = await (await fetch(`${url}/api/capabilities`)).json();
+  assert.deepEqual(capabilities.factoryControls, {
+    enabled: true,
+    actions: ["pause", "resume", "retry", "cancel"],
+  });
+  const send = (headers, body) =>
+    fetch(`${url}/api/factory/actions`, {
+      method: "POST",
+      headers,
+      body,
+    });
+  const input = { taskId: "factory-1", action: "pause", reason: "maintenance" };
+  const wrongType = await send({ origin: url }, JSON.stringify(input));
+  assert.equal(wrongType.status, 400);
+  assert.deepEqual(await wrongType.json(), {
+    error: "invalid_request",
+    outcome: "not_submitted",
+  });
+  const malformed = await send(
+    { origin: url, "content-type": "application/json" },
+    "{",
+  );
+  assert.equal(malformed.status, 400);
+  const missingOrigin = await send(
+    { "content-type": "application/json" },
+    JSON.stringify(input),
+  );
+  assert.equal(missingOrigin.status, 403);
+  assert.deepEqual(calls, []);
+
+  const accepted = await send(
+    { origin: url, "content-type": "application/json" },
+    JSON.stringify(input),
+  );
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(await accepted.json(), result.body);
+  assert.deepEqual(calls, [input]);
+
+  result = {
+    code: 409,
+    body: { error: "task_paused", outcome: "not_submitted" },
+  };
+  const rejected = await send(
+    { origin: url, "content-type": "application/json" },
+    JSON.stringify({ taskId: "factory-1", action: "resume" }),
+  );
+  assert.equal(rejected.status, 409);
+  assert.deepEqual(await rejected.json(), result.body);
+
+  fail = true;
+  const unavailable = await send(
+    { origin: url, "content-type": "application/json" },
+    JSON.stringify({ taskId: "factory-1", action: "cancel" }),
+  );
+  assert.equal(unavailable.status, 503);
+  const unavailableBody = await unavailable.json();
+  assert.deepEqual(unavailableBody, {
+    error: "factory_unavailable",
+    outcome: "unknown",
+  });
+  assert.equal(JSON.stringify(unavailableBody).includes("private"), false);
+});
+
 test("a non-loopback listener cannot expose dashboard data", async (t) => {
   const { server, url } = await fixture(t);
   const address = server.address();
@@ -804,6 +921,7 @@ test("command submission requires same-origin JSON intent and a bounded body", a
     ...commands.capabilities,
     researchIntake: { enabled: false },
     researchImport: { enabled: false },
+    factoryControls: { enabled: false, actions: [] },
   });
   const accepted = await send({ origin: url });
   assert.equal(accepted.status, 202);

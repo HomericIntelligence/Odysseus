@@ -2,12 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FleetView } from "../server/view.mjs";
 import {
+  FACTORY_CONTROL_ACTIONS,
   FACTORY_STATES,
+  createFactoryControlService,
+  parseFactoryControlInput,
   pollFactoryTasks,
   projectFactoryCollection,
 } from "../server/factory.mjs";
 import {
   deriveFactoryCards,
+  factoryAvailableActions,
   factoryBlockers,
   factoryFreshness,
   factoryGates,
@@ -506,6 +510,266 @@ test("factory projection rejects malformed merge receipt and remediation evidenc
       }),
     /Invalid factory remediation/,
   );
+});
+
+test("factory projection preserves operator pause and cancel state", () => {
+  const paused = projectFactoryCollection({
+    tasks: [
+      factoryTask({
+        operatorPaused: true,
+        operatorPause: {
+          reason: "maintenance window",
+          pausedAt: "2026-12-29T00:03:00Z",
+        },
+        pendingQuestion: null,
+        claim: null,
+        pendingAdmission: false,
+        outbox: [],
+      }),
+    ],
+    total: 1,
+  }).tasks[0];
+  assert.equal(paused.operatorPaused, true);
+  assert.equal(paused.canceled, false);
+  assert.deepEqual(paused.operatorPause, {
+    reason: "maintenance window",
+    pausedAt: "2026-12-29T00:03:00.000Z",
+  });
+  const [pausedCard] = deriveFactoryCards(
+    [paused],
+    [],
+    { status: "connected", observedAt: "2026-12-29T00:03:01Z" },
+    Date.parse("2026-12-29T00:03:01Z"),
+  );
+  assert.equal(pausedCard.mesh, "Paused by operator · claim released");
+  assert.equal(pausedCard.attention, "Paused by operator: maintenance window");
+  assert.ok(
+    pausedCard.blockers.includes("Paused by operator: maintenance window"),
+  );
+  assert.deepEqual(factoryAvailableActions(pausedCard), ["resume", "cancel"]);
+
+  const canceled = projectFactoryCollection({
+    tasks: [
+      factoryTask({
+        state: "state:skip",
+        canceled: true,
+        canceledAt: "2026-12-29T00:04:00Z",
+        cancelReason: "no longer needed",
+        claim: null,
+        pendingAdmission: false,
+        outbox: [],
+      }),
+    ],
+    total: 1,
+  }).tasks[0];
+  assert.equal(canceled.canceled, true);
+  assert.equal(canceled.cancelReason, "no longer needed");
+  assert.equal(canceled.canceledAt, "2026-12-29T00:04:00.000Z");
+  const [canceledCard] = deriveFactoryCards(
+    [canceled],
+    [],
+    undefined,
+    Date.now(),
+  );
+  assert.equal(canceledCard.stage, "Canceled");
+  assert.equal(canceledCard.mesh, "Canceled · claim released");
+  assert.equal(canceledCard.attention, "Canceled: no longer needed");
+  assert.deepEqual(canceledCard.blockers, ["Canceled: no longer needed"]);
+  assert.deepEqual(factoryAvailableActions(canceledCard), []);
+  assert.equal(canceled.mergeReceipt, undefined);
+});
+
+test("factory operator actions follow observed task state", () => {
+  const base = projectFactoryCollection({
+    tasks: [factoryTask()],
+    total: 1,
+  }).tasks[0];
+  assert.deepEqual(factoryAvailableActions(base), ["pause", "cancel"]);
+  assert.deepEqual(
+    factoryAvailableActions({ ...base, paused: true, pendingQuestion: null }),
+    ["cancel"],
+  );
+  assert.deepEqual(
+    factoryAvailableActions({
+      ...base,
+      state: "state:needs-human",
+      claim: null,
+      pendingAdmission: false,
+      escalations: [
+        {
+          reason: "remediation_budget_exhausted",
+          stage: "research",
+        },
+      ],
+    }),
+    ["retry", "cancel"],
+  );
+  assert.deepEqual(
+    factoryAvailableActions({
+      ...base,
+      state: "state:needs-human",
+      claim: null,
+      pendingAdmission: false,
+      escalations: [{ reason: "needs human decision" }],
+    }),
+    ["cancel"],
+  );
+  assert.deepEqual(factoryAvailableActions({ ...base, completed: true }), []);
+  assert.deepEqual(
+    factoryAvailableActions({ ...base, canceled: true, state: "state:skip" }),
+    [],
+  );
+});
+
+test("factory control input requires bounded task identity, action, and reason", () => {
+  assert.deepEqual(
+    parseFactoryControlInput({ taskId: "factory-1", action: "pause" }),
+    { taskId: "factory-1", action: "pause" },
+  );
+  assert.deepEqual(
+    parseFactoryControlInput({
+      taskId: "factory-1",
+      action: "cancel",
+      reason: "no longer needed",
+    }),
+    { taskId: "factory-1", action: "cancel", reason: "no longer needed" },
+  );
+  for (const invalid of [
+    null,
+    [],
+    {},
+    { taskId: "factory-1", action: "resume", extra: true },
+    { taskId: "factory/1", action: "pause" },
+    { taskId: "factory-1", action: "restart" },
+    { taskId: "factory-1", action: "pause", reason: 1 },
+    { taskId: "factory-1", action: "pause", reason: "bad\nreason" },
+    { taskId: "factory-1", action: "pause", reason: "x".repeat(321) },
+    { taskId: "factory-1", action: "pause", reason: "\ud800" },
+  ])
+    assert.throws(() => parseFactoryControlInput(invalid), /Invalid factory/);
+});
+
+test("factory control service proxies authenticated actions and maps failures safely", async () => {
+  assert.deepEqual(FACTORY_CONTROL_ACTIONS, [
+    "pause",
+    "resume",
+    "retry",
+    "cancel",
+  ]);
+  const calls = [];
+  const apiKey = "factory-control-credential";
+  const service = createFactoryControlService({
+    url: "http://127.0.0.1:9876/operator-base",
+    apiKey,
+    fetchImpl: async (target, options) => {
+      calls.push({ target: String(target), ...options });
+      return new Response(
+        JSON.stringify(
+          factoryTask({
+            operatorPaused: true,
+            operatorPause: {
+              reason: "maintenance",
+              pausedAt: "2026-12-29T00:03:00Z",
+            },
+          }),
+        ),
+        { status: 200 },
+      );
+    },
+  });
+  const accepted = await service.submit({
+    taskId: "factory-1",
+    action: "pause",
+    reason: "maintenance",
+  });
+  assert.equal(accepted.code, 200);
+  assert.deepEqual(accepted.body, {
+    status: "submitted",
+    action: "pause",
+    taskId: "factory-1",
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0].target,
+    "http://127.0.0.1:9876/v1/factory/tasks/factory-1/pause",
+  );
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].headers.authorization, `Bearer ${apiKey}`);
+  assert.equal(calls[0].headers["content-type"], "application/json");
+  assert.equal(calls[0].redirect, "error");
+  assert.deepEqual(JSON.parse(calls[0].body), { reason: "maintenance" });
+  assert.ok(calls[0].signal instanceof AbortSignal);
+  assert.equal(JSON.stringify(accepted).includes(apiKey), false);
+
+  const invalidCalls = [];
+  const rejecting = createFactoryControlService({
+    url: "http://127.0.0.1:9876",
+    apiKey,
+    fetchImpl: async (...args) => {
+      invalidCalls.push(args);
+      return new Response("{}");
+    },
+  });
+  const invalid = await rejecting.submit({
+    taskId: "factory-1",
+    action: "pause",
+    extra: true,
+  });
+  assert.deepEqual(invalid, {
+    code: 400,
+    body: { error: "invalid_request", outcome: "not_submitted" },
+  });
+  assert.equal(invalidCalls.length, 0);
+
+  for (const [status, error, expectedCode] of [
+    [409, "task_paused", 409],
+    [409, "retry_not_eligible", 409],
+    [404, "task_not_found", 404],
+    [400, "invalid_reason", 400],
+  ]) {
+    const mapped = createFactoryControlService({
+      url: "http://127.0.0.1:9876",
+      apiKey,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error }), { status }),
+    });
+    const result = await mapped.submit({
+      taskId: "factory-1",
+      action: "pause",
+    });
+    assert.deepEqual(result, {
+      code: expectedCode,
+      body: { error, outcome: "not_submitted" },
+    });
+  }
+
+  for (const fetchImpl of [
+    async () => new Response("private upstream error", { status: 503 }),
+    async () =>
+      new Response(JSON.stringify({ error: "secret_error" }), {
+        status: 409,
+      }),
+    async () => new Response(JSON.stringify(factoryTask()), { status: 200 }),
+    async () => new Response("{", { status: 200 }),
+    async () => {
+      throw new Error("network failed with private context");
+    },
+  ]) {
+    const failed = createFactoryControlService({
+      url: "http://127.0.0.1:9876",
+      apiKey,
+      fetchImpl,
+    });
+    const result = await failed.submit({
+      taskId: "factory-1",
+      action: "pause",
+    });
+    assert.deepEqual(result, {
+      code: 503,
+      body: { error: "factory_unavailable", outcome: "unknown" },
+    });
+    assert.equal(JSON.stringify(result).includes("private"), false);
+  }
 });
 
 test("factory freshness is explicit about current, stale, and unknown sources", () => {

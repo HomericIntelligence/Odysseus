@@ -37,6 +37,7 @@ and experiment execution remain implementation work.
 | `ODYSSEUS_NESTOR_URL` | Nestor HTTP endpoint; HTTPS except for loopback HTTP |
 | `NESTOR_AUTH_TOKEN` | Backend-only bearer credential for Nestor |
 | `ODYSSEUS_ENABLE_RESEARCH_IMPORT` | `1` enables confirmed-intake import and known-task reads using the configured Agamemnon endpoint and credential |
+| `ODYSSEUS_ENABLE_FACTORY_CONTROLS` | `1` explicitly enables factory pause, resume, retry, and cancel actions through Agamemnon |
 | `ODYSSEUS_ENABLE_COMMANDS` | `1` explicitly enables supported session commands |
 | `ODYSSEUS_EXECUTION_HOST` | Controller host identity for this machine; defaults to the operating-system hostname |
 | `ODYSSEUS_INPUT_SPOOLS` | JSON mapping of worker IDs to private absolute spool directories |
@@ -118,13 +119,13 @@ Without the optional restart cache, history is memory-only. Loss counters descri
 coverage limits, not an estimate of all missing network packets. Host and item
 correlation require an unambiguous matching generation and owner.
 
-## Factory projection
+## Factory projection and operator controls
 
 The Factory view polls Agamemnon's authenticated `/v1/factory/tasks?limit=200`
 endpoint on the same three-second cadence as the Fleet resource collections. It
-is a read-only projection: the browser never mutates factory state, labels, or
-claims directly. A failed poll retains the previous tasks and marks the source
-unavailable; freshness is shown as Current, Stale, or Unknown.
+projects observed factory tasks and never mutates GitHub labels, claims, or
+logical state directly. A failed poll retains the previous tasks and marks the
+source unavailable; freshness is shown as Current, Stale, or Unknown.
 
 Each task card keeps separate dimensions for workflow stage, exact GitHub gate
 label, durable outbox/claim admission state, observed agent/worker/session
@@ -139,6 +140,16 @@ queue use, and auto-merge ownership) and mark merged delivery, while
 identity, stage, generation, and attempt metadata remain available on task
 cards. The view does not invent CI or merge state that Agamemnon has not
 projected.
+
+When `ODYSSEUS_ENABLE_FACTORY_CONTROLS=1`, task cards expose Pause, Resume,
+Retry, and Cancel actions for the states Agamemnon accepts. The backend posts the
+selected action to Agamemnon's operator route with the configured credential;
+the browser sends only a bounded task identity, action, and optional reason.
+Actions require a same-origin request and current factory observations. The view
+shows a submitted receipt, an allowlisted rejection, or an explicit unknown
+outcome; it never optimistically changes a card, queues writes, or replays an
+action after reconnect. Agamemnon remains the sole authority for claim fencing,
+eligibility, label projection, and task transitions.
 
 ## Configured fleet targets and observed capacity
 
