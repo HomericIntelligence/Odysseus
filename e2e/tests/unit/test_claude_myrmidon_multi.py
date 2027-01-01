@@ -53,13 +53,21 @@ sys.modules["claude_myrmidon_multi"] = _mod
 _spec.loader.exec_module(_mod)
 harness = _mod
 
-# Short aliases
-prune_task_data = harness.prune_task_data
+
+# The multi module holds the shared core as its `harness` module attribute —
+# the same object the multi module mutates (object identity is the whole
+# point of the shared core).
+core = harness.harness
+
+# Short aliases — core-derived state objects come from the shared core so the
+# multi module stays an unaliased consumer of it.
+prune_task_data = core.prune_task_data
 _extract_section = harness._extract_section
 mock_claude_response = harness.mock_claude_response
 _build_container_cmd_scoped = harness._build_container_cmd_scoped
 _get_session_id = harness._get_session_id
-_created_sessions = harness._created_sessions
+_created_sessions = core._created_sessions
+_session_ids = core._session_ids
 
 
 def _make_task_data(**overrides) -> dict:
@@ -86,7 +94,7 @@ class _GlobalStateMixin(unittest.TestCase):
         self._old_goal = harness.TASK_GOAL
         self._old_slug = harness.TASK_SLUG
         self._old_created = set(_created_sessions)
-        self._old_ids = dict(harness._session_ids)
+        self._old_ids = dict(_session_ids)
         self._old_runtime = harness.CONTAINER_RUNTIME
         self._old_go = dict(harness._repo_go_verdicts)
         self._old_pr = dict(harness._repo_pr_urls)
@@ -100,8 +108,8 @@ class _GlobalStateMixin(unittest.TestCase):
         harness.TASK_SLUG = self._old_slug
         _created_sessions.clear()
         _created_sessions.update(self._old_created)
-        harness._session_ids.clear()
-        harness._session_ids.update(self._old_ids)
+        _session_ids.clear()
+        _session_ids.update(self._old_ids)
         harness.CONTAINER_RUNTIME = self._old_runtime
         harness._repo_go_verdicts.clear()
         harness._repo_go_verdicts.update(self._old_go)
@@ -451,14 +459,14 @@ class TestConstants(_GlobalStateMixin):
         # Adjusted to main's ACTUAL STAGE_COLORS keys. #369 checked for
         # "drive-green" (a stage from its rewrite); main has no such stage.
         for stage in ("plan", "test", "implement", "review", "ship", "ship-final"):
-            self.assertIn(stage, harness.STAGE_COLORS)
+            self.assertIn(stage, core.STAGE_COLORS)
 
     def test_scope_tools_cover_all_scopes(self):
         # Adjusted to main's ACTUAL SCOPE_TOOLS keys. #369 checked for
         # "ship-final"; main's SCOPE_TOOLS has "ship" (no separate "ship-final"
         # scope — ship-final falls through to the read-write container branch).
         for scope in ("plan", "review", "test", "implement", "ship"):
-            self.assertIn(scope, harness.SCOPE_TOOLS)
+            self.assertIn(scope, core.SCOPE_TOOLS)
 
 
 if __name__ == "__main__":
